@@ -27,6 +27,7 @@ import {
   useConversationLlmCapabilities,
 } from "#/hooks/query/use-conversation-configuration-capability";
 import type { ConversationConfigurationSection } from "../conversation-configuration-modal";
+import { useOwnerConversationUrl } from "#/hooks/use-owner-conversation-url";
 import { usePauseConversation } from "#/hooks/mutation/use-pause-conversation";
 import { useResumeConversation } from "#/hooks/mutation/use-resume-conversation";
 import { useActiveBackend } from "#/contexts/active-backend-context";
@@ -91,6 +92,7 @@ export function ChatInputActions({
   const resumeConversationMutation = useResumeConversation();
   const { conversationId } = useOptionalConversationId();
   const { data: conversation } = useActiveConversation();
+  const ownerConversationUrl = useOwnerConversationUrl(conversationId);
   const { backend } = useActiveBackend();
   const isArchived = useIsArchivedConversation();
   const isCloud = backend.kind === "cloud";
@@ -239,12 +241,18 @@ export function ChatInputActions({
 
   const handlePauseAgent = () => {
     if (!conversationId) return;
-    pauseConversationMutation.mutate({ conversationId });
+    pauseConversationMutation.mutate({
+      conversationId,
+      conversationUrl: ownerConversationUrl,
+    });
   };
 
   const handleResumeAgentClick = () => {
     if (!conversationId) return;
-    resumeConversationMutation.mutate({ conversationId });
+    resumeConversationMutation.mutate({
+      conversationId,
+      conversationUrl: ownerConversationUrl,
+    });
   };
 
   const isPausing =
