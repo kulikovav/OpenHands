@@ -8,6 +8,7 @@ import { useActiveBackendContext } from "#/contexts/active-backend-context";
 import { isNoBackend } from "#/api/backend-registry/active-store";
 import { useCloudMcpSettingsUrl } from "#/hooks/use-cloud-mcp-settings-url";
 import { useCanvasExtensionsSupported } from "#/hooks/query/use-canvas-extensions";
+import { useGovernedBackend } from "#/hooks/query/use-governed-backend";
 import { cn } from "#/utils/utils";
 import {
   SIDEBAR_ICON_SLOT_CLASS,
@@ -35,6 +36,8 @@ export function ExtensionsMobileHub() {
   const isCloudBackend = !isNoBackend(backend) && backend.kind === "cloud";
   const { url: cloudMcpSettingsUrl } = useCloudMcpSettingsUrl();
   const { isSupported: areAppsSupported } = useCanvasExtensionsSupported();
+  // A governed sandbox loads no MCP tools, so its settings surface is hidden.
+  const { governed } = useGovernedBackend();
 
   return (
     <div
@@ -45,8 +48,9 @@ export function ExtensionsMobileHub() {
       <nav className="flex flex-col gap-0.5">
         {EXTENSIONS_NAV_ITEMS.filter(
           (item) =>
-            !(CLOUD_HIDDEN_EXTENSION_PATHS.has(item.to) && isCloudBackend) ||
-            (item.to === "/apps" && areAppsSupported),
+            (!(CLOUD_HIDDEN_EXTENSION_PATHS.has(item.to) && isCloudBackend) ||
+              (item.to === "/apps" && areAppsSupported)) &&
+            !(item.to === "/mcp" && governed),
         ).map((item) => {
           const isCloudSkillsLink =
             item.to === CLOUD_LINKED_EXTENSION_PATH && isCloudBackend;
