@@ -50,6 +50,7 @@ const STRING_FIELDS = [
   "name",
   "runAsUserId",
   "factoryId",
+  "targetId",
   "prompt",
   "repository",
   "pluginSource",

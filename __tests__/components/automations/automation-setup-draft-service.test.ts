@@ -115,6 +115,7 @@ const baseForm: AutomationSetupFormValues = {
   name: "",
   runAsUserId: "",
   factoryId: "",
+  targetId: "",
   prompt: "",
   repository: "",
   pluginSource: "",
