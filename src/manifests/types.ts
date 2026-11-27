@@ -261,6 +261,18 @@ export interface DeploymentCapabilities {
   };
   features: string[];
   /**
+   * The automation kinds this deployment classifies and dispatches. The
+   * automation service owns the list; older services omit it. Canvas never
+   * invents a kind of its own.
+   */
+  automationKinds?: string[];
+  /** The kinds a target without `kinds` runs; older services omit it. */
+  defaultKinds?: string[];
+  /** The kinds whose start carries a bundle; older services omit it. */
+  bundleKinds?: string[];
+  /** The keys an execution-target entry accepts; older services omit it. */
+  targetEntryKeys?: string[];
+  /**
    * Execution targets this deployment allows, when it advertises the
    * `governedTargets` feature. The origin is the Agent Server a target
    * dispatches to; it carries no secret. Older services omit the list.
