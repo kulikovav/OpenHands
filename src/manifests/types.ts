@@ -262,8 +262,7 @@ export interface DeploymentCapabilities {
   features: string[];
   /**
    * The automation kinds this deployment classifies and dispatches. The
-   * automation service owns the list; older services omit it. Canvas never
-   * invents a kind of its own.
+   * automation service owns the list; older services omit it.
    */
   automationKinds?: string[];
   /** The kinds a target without `kinds` runs; older services omit it. */
