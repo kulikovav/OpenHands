@@ -240,7 +240,7 @@ export interface SetupRequestBody {
 export type SetupFormValue = string | number | boolean | null | string[] | File;
 export type SetupFormValues = Record<string, SetupFormValue>;
 
-/** `GET /v1/capabilities` — what this deployment supports. */
+/** `GET /api/automation/v1/capabilities` — what this deployment supports. */
 export interface DeploymentCapabilities {
   ready: boolean;
   /** Absolute timeout ceiling enforced by this deployment's automation API. */
@@ -258,11 +258,15 @@ export interface DeploymentCapabilities {
    * automation service owns the list; older services omit it.
    */
   automationKinds?: string[];
-  /** The kinds a target without `kinds` runs; older services omit it. */
+  /**
+   * The kinds a target without `kinds` runs. Not read by Canvas at runtime;
+   * `scripts/check_automation_contract.py` requires it, so deleting it breaks
+   * the drift gate.
+   */
   defaultKinds?: string[];
-  /** The kinds whose start carries a bundle; older services omit it. */
+  /** The kinds whose start carries a bundle. */
   bundleKinds?: string[];
-  /** The keys an execution-target entry accepts; older services omit it. */
+  /** The keys an execution-target entry accepts. */
   targetEntryKeys?: string[];
   /**
    * Execution targets this deployment allows, when it advertises the
