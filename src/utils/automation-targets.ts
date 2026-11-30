@@ -38,8 +38,8 @@ export function getAutomationTargetKinds(target: AutomationTarget): string[] {
 
 /**
  * Whether a target runs the kinds one setup creation path creates. No target
- * means the deployment default, whose kinds this deployment does not report,
- * so every path stays available.
+ * means the deployment default: the capabilities report `defaultKinds`, but
+ * Canvas does not read it yet, so every path stays available.
  */
 export function targetRunsCreationPath(
   target: AutomationTarget | null | undefined,
