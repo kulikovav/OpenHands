@@ -252,19 +252,19 @@ RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
 #    and tag the conversation with its automation and run id, so the memory
 #    token's claims give the skill one idempotency key per run. It needs
 #    shared-memory token support beyond what openhands-sdk v1.64.1 provides.
-# Patches 1 and 2 are the fork's own commits, so a fork ref skips applying
-# them; their self-checks still prove the installed package, whether it came
-# from PyPI or the fork. Governed dispatch exists only in the fork, so patch 4
-# applies to the fork install alone. With a fork ref set, the self-check fails
-# the build when the governed backend or the composed memory section is
-# missing, so a fork refactor cannot drop delivery and proof together. When
-# the fork absorbs this change upstream, delete this patch in the same change,
-# or --forward makes the already-applied hunk fail the build.
+# Patches 1 and 2 are the automation fork's own commits and 3 is the SDK
+# fork's, so a set fork ref skips applying each of them; the self-checks
+# still prove the installed package, whether it came from PyPI or a fork.
+# The automation fork absorbed patch 4 whole at 1.36.0-bleenk.6 and the
+# patch file is deleted: governed dispatch exists only in the fork, so no
+# install path needs it. With a fork ref set, the memory-prompt self-check
+# fails the build when the governed backend, the composed memory section,
+# or the start tags are missing, so a fork refactor or an older fork ref
+# cannot drop delivery and proof together.
 # --fuzz=0 makes a version bump fail the build when the patched context
 # changed, so the fixes cannot be dropped silently.
 COPY docker/patches/automation-1.36.0-dispatch-retry.patch /tmp/bleenk-patches/automation-dispatch-retry.patch
 COPY docker/patches/automation-1.36.0-interrupt-on-sigterm.patch /tmp/bleenk-patches/automation-interrupt-on-sigterm.patch
-COPY docker/patches/automation-1.36.0-memory-prompt.patch /tmp/bleenk-patches/automation-memory-prompt.patch
 COPY docker/patches/agent-server-1.64.1-token-case-insensitive.patch /tmp/bleenk-patches/agent-server-token-case-insensitive.patch
 COPY docker/patches/automation-dispatch-retry-selfcheck.py /tmp/bleenk-patches/automation-dispatch-retry-selfcheck.py
 COPY docker/patches/automation-sigterm-selfcheck.py /tmp/bleenk-patches/automation-sigterm-selfcheck.py
@@ -275,9 +275,8 @@ RUN python -c "import openhands.automation as m; assert m.__version__ == '${AUTO
          patch -p1 -d "${SITE_PACKAGES}" --forward --fuzz=0 < /tmp/bleenk-patches/automation-dispatch-retry.patch \
          && patch -p1 -d "${SITE_PACKAGES}" --forward --fuzz=0 < /tmp/bleenk-patches/automation-interrupt-on-sigterm.patch; \
        fi \
-    && patch -p1 -d "${SITE_PACKAGES}" --forward --fuzz=0 < /tmp/bleenk-patches/agent-server-token-case-insensitive.patch \
-    && if [ -f "${SITE_PACKAGES}/openhands/automation/backends/governed.py" ]; then \
-         patch -p1 -d "${SITE_PACKAGES}" --forward --fuzz=0 < /tmp/bleenk-patches/automation-memory-prompt.patch; \
+    && if [ -z "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
+         patch -p1 -d "${SITE_PACKAGES}" --forward --fuzz=0 < /tmp/bleenk-patches/agent-server-token-case-insensitive.patch; \
        fi \
     && python /tmp/bleenk-patches/automation-dispatch-retry-selfcheck.py "${SITE_PACKAGES}" \
     && python /tmp/bleenk-patches/automation-sigterm-selfcheck.py "${SITE_PACKAGES}" \
