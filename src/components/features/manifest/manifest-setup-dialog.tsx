@@ -20,11 +20,16 @@ import { useNativeGitIntegrations } from "#/hooks/query/use-native-git-integrati
 import { useLlmProfiles } from "#/hooks/query/use-llm-profiles";
 import { useSetupPreflight } from "#/hooks/use-manifest-preflight";
 import { useSetupAction } from "#/manifests/manifest-actions";
+import { useActiveBackend } from "#/contexts/active-backend-context";
 import { MermaidDiagram } from "#/components/features/markdown/mermaid-diagram";
 import {
   getEntryDiagram,
   findAutomationCommand,
 } from "#/utils/automation-catalog";
+import {
+  AUTOMATION_DEFAULT_TARGET,
+  findAutomationTarget,
+} from "#/utils/automation-targets";
 import {
   supportedActionKinds,
   supportedTriggerKinds,
@@ -127,6 +132,7 @@ export function SetupDialog({ entry, onClose }: SetupDialogProps) {
   const prerequisites = useSetupPrerequisites(entry);
   const runPreflight = useSetupPreflight(entry);
   const runAction = useSetupAction();
+  const { backend } = useActiveBackend();
   const { getNativeIntegration, deploymentMode } = useNativeGitIntegrations();
   const {
     trackAutomationSetupOpened,
@@ -196,11 +202,24 @@ export function SetupDialog({ entry, onClose }: SetupDialogProps) {
     agentProfilesAvailable &&
     capabilities.capabilities?.features.includes("agentProfiles") === true &&
     supportsAgentProfile(entry, selectedAction);
-  const effectiveValues = useMemo(
-    () =>
-      canSelectAgentProfile ? values : { ...values, agent_profile_id: "" },
-    [canSelectAgentProfile, values],
-  );
+  // The profile picker lists the connected backend's profiles, so the target
+  // whose origin is that backend is the only coherent default. A form without
+  // a target choice sends none, and the service resolves the deployment
+  // default.
+  const targetOptions = capabilities.capabilities?.targets ?? [];
+  const showTargetPicker = targetOptions.length > 0;
+  const defaultTargetId =
+    findAutomationTarget(targetOptions, backend.host)?.id ??
+    AUTOMATION_DEFAULT_TARGET;
+  const effectiveValues = useMemo(() => {
+    const withTarget =
+      showTargetPicker && values.target_id === undefined
+        ? { ...values, target_id: defaultTargetId }
+        : values;
+    return canSelectAgentProfile
+      ? withTarget
+      : { ...withTarget, agent_profile_id: "" };
+  }, [canSelectAgentProfile, showTargetPicker, defaultTargetId, values]);
   const effectiveValuesRef = useRef(effectiveValues);
   effectiveValuesRef.current = effectiveValues;
   const reviewedValuesRef = useRef<SetupFormValues | null>(null);
@@ -715,6 +734,41 @@ export function SetupDialog({ entry, onClose }: SetupDialogProps) {
                   />
                   <p className="text-xs text-muted">
                     {t(I18nKey.SETUP$TRIGGER_HELP)}
+                  </p>
+                </div>
+              )}
+              {showTargetPicker && (
+                <div className="flex w-full flex-col gap-2.5">
+                  <SettingsDropdownInput
+                    testId="setup-target"
+                    name="target"
+                    label={t(I18nKey.AUTOMATION_SETUP$TARGET)}
+                    items={[
+                      {
+                        key: AUTOMATION_DEFAULT_TARGET,
+                        label: t(
+                          I18nKey.AUTOMATION_SETUP$TARGET_DEPLOYMENT_DEFAULT,
+                        ),
+                      },
+                      ...targetOptions.map((target) => ({
+                        key: target.id,
+                        label: target.name,
+                      })),
+                    ]}
+                    selectedKey={
+                      typeof effectiveValues.target_id === "string"
+                        ? effectiveValues.target_id
+                        : undefined
+                    }
+                    isDisabled={isSubmitting}
+                    onSelectionChange={(key) => {
+                      if (key !== null) {
+                        setFieldValue("target_id", String(key));
+                      }
+                    }}
+                  />
+                  <p className="text-xs text-muted">
+                    {t(I18nKey.AUTOMATION_SETUP$TARGET_HELP)}
                   </p>
                 </div>
               )}

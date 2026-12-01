@@ -156,3 +156,33 @@ describe("custom automation setup actions", () => {
     });
   });
 });
+
+describe("execution target in setup bodies", () => {
+  const bundleEntry = AUTOMATION_CATALOG.find(
+    (entry) => entry.id === "github-pr-reviewer",
+  ) as SetupEntry | undefined;
+
+  it("carries the form's target into the bundle draft and create body", () => {
+    const values = {
+      repositories: ["OpenHands/OpenHands"],
+      target_id: "g1",
+    } as unknown as SetupFormValues;
+
+    const create = buildCreatePayload(bundleEntry!, values, undefined, "cron");
+    const preflight = buildPreflightBody(bundleEntry!, values, "cron");
+
+    expect(create?.target_id).toBe("g1");
+    expect(preflight?.draft).toMatchObject({ target_id: "g1" });
+  });
+
+  it("leaves the target out when the form holds none", () => {
+    const values = {
+      repositories: ["OpenHands/OpenHands"],
+      target_id: "",
+    } as unknown as SetupFormValues;
+
+    expect(
+      buildCreatePayload(bundleEntry!, values, undefined, "cron"),
+    ).not.toHaveProperty("target_id");
+  });
+});

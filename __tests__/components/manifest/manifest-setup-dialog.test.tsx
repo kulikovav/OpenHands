@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   llmProfiles: vi.fn(),
   nativeIntegrations: vi.fn(),
   instanceConfig: vi.fn(),
+  activeBackendHost: vi.fn<() => string>(() => "http://local-agent"),
   missingCreateEndpoints: vi.fn<
     (entry: SetupEntry, action?: string | null) => string[]
   >(() => []),
@@ -50,7 +51,11 @@ vi.mock("react-router", async (importOriginal) => ({
 // picker only a cloud backend can populate.
 vi.mock("#/contexts/active-backend-context", () => ({
   useActiveBackend: () => ({
-    backend: { id: "local-1", kind: "local" },
+    backend: {
+      id: "local-1",
+      kind: "local",
+      host: mocks.activeBackendHost(),
+    },
     orgId: null,
   }),
 }));
@@ -672,6 +677,49 @@ describe("SetupDialog", () => {
       prompt: "Report on Widgets in OpenHands/agent-server-gui.",
       repos: [{ url: "OpenHands/agent-server-gui", provider: "github" }],
       trigger: { type: "cron", schedule: "*/15 * * * *" },
+    });
+  });
+
+  it("offers the execution target and sends the connected backend's target", async () => {
+    // Arrange — the deployment runs automations on a governed target and the
+    // form is connected to that target's backend, so the target the profile
+    // picker's list belongs to is the default.
+    mocks.activeBackendHost.mockReturnValue("https://g1.example");
+    mocks.capabilities.mockReturnValue({
+      capabilities: {
+        ...ACTION_CAPABILITIES,
+        targets: [
+          {
+            id: "g1",
+            name: "g1 governed",
+            origin: "https://g1.example",
+            kinds: ["prompt", "script", "plugin", "custom_tarball"],
+          },
+        ],
+      },
+      supported: true,
+      unmet: [],
+      isLoading: false,
+    });
+    mocks.runAction.mockResolvedValue({ response: { id: "automation-1" } });
+    const { user } = renderDialog();
+    expect(screen.getByTestId("setup-target")).toBeInTheDocument();
+    await fillForm(user);
+
+    // Act
+    await user.click(screen.getByTestId("setup-continue-button"));
+    await waitFor(() =>
+      expect(screen.getByTestId("setup-review")).toBeInTheDocument(),
+    );
+    await user.click(screen.getByTestId("setup-continue-button"));
+
+    // Assert — the checked draft and the created body both name the target.
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalled());
+    expect(
+      vi.mocked(AutomationService.validateDraft).mock.calls[0][0].draft,
+    ).toMatchObject({ target_id: "g1" });
+    expect(mocks.runAction.mock.calls[0][2]).toMatchObject({
+      target_id: "g1",
     });
   });
 

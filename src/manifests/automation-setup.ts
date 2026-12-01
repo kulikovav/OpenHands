@@ -173,10 +173,16 @@ const TRIGGER_PROPERTIES: Record<SetupTriggerKind, readonly string[]> = {
   event: ["source", "on"],
 };
 
+/**
+ * Create properties the host adds to a draft when the form holds them.
+ * `target_id` is host-held rather than declared: the deployment's capabilities
+ * name the execution targets, and no entry knows them.
+ */
 const OPTIONAL_CREATE_PROPERTIES = [
   "model",
   "timeout",
   "agent_profile_id",
+  "target_id",
 ] as const;
 
 /**
