@@ -775,6 +775,7 @@ export const AUTOMATION_TRIGGER_TAG_KEY = "automationtrigger";
 export const AUTOMATION_ID_TAG_KEY = "automationid";
 export const AUTOMATION_NAME_TAG_KEY = "automationname";
 export const AUTOMATION_RUN_ID_TAG_KEY = "automationrunid";
+export const AUTOMATION_RUNTIME_TAG_KEY = "automationruntime";
 
 /**
  * Tag keys stamped on conversations created by automation runs (see the SDK's
@@ -786,6 +787,7 @@ export const AUTOMATION_TAG_KEYS: readonly string[] = [
   AUTOMATION_ID_TAG_KEY,
   AUTOMATION_NAME_TAG_KEY,
   AUTOMATION_RUN_ID_TAG_KEY,
+  AUTOMATION_RUNTIME_TAG_KEY,
 ];
 
 /**
@@ -799,10 +801,11 @@ export const AUTOMATION_TAG_KEYS: readonly string[] = [
  *   footer / hovercard rows (``selected_repository``, ``selected_branch``,
  *   ``git_provider``, ``workspace.working_dir``)
  * - the automation family (``automationtrigger`` / ``automationid`` /
- *   ``automationname`` / ``automationrunid``) → provenance the SDK stamps at
- *   creation; the conversation panel's automation filter is its first-class
- *   UI source. The tag surface is user organization data, so machine stamps
- *   stay out of it — and users can't edit or spoof automation classification.
+ *   ``automationname`` / ``automationrunid`` / ``automationruntime``) →
+ *   provenance the SDK stamps at creation; the conversation panel's
+ *   automation filter is its first-class UI source. The tag surface is user
+ *   organization data, so machine stamps stay out of it — and users can't
+ *   edit or spoof automation classification.
  * - ``localplannerparent`` → internal routing for the local planner; already
  *   surfaced by the hidden-from-list planner filter
  * - ``automationsetup`` → user-visible setup-mode marker so users can find
@@ -819,6 +822,7 @@ export const RESERVED_CONVERSATION_TAG_KEYS: ReadonlySet<string> = new Set([
   AUTOMATION_ID_TAG_KEY,
   AUTOMATION_NAME_TAG_KEY,
   AUTOMATION_RUN_ID_TAG_KEY,
+  AUTOMATION_RUNTIME_TAG_KEY,
   AUTOMATION_DRAFT_ID_TAG_KEY,
   AUTOMATION_MATERIALIZED_DRAFT_ID_TAG_KEY,
   AUTOMATION_EDIT_ID_TAG_KEY,
