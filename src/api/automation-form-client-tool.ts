@@ -26,6 +26,7 @@ Useful fields:
 * eventSource, eventKey, eventFilter: event trigger fields. eventSource is one of this deployment's event sources listed below, eventKey one of that source's event keys (a trailing * matches a family, such as "pr:*" or "jira:issue_*"), and eventFilter an optional JMESPath expression over the webhook payload that must be true for a run to start.
 * model: LLM profile name for this automation. Leave empty to use the active profile. This does not change the conversation composer.
 * agentProfileId: agent profile id for this automation. Leave empty to use the active agent profile. This does not change the conversation.
+* targetId: execution target id when this automation must run on a specific backend, such as a governed sandbox. Leave empty for the deployment default. Use exactly one of the target ids listed below, and pick the agent profile from that same backend.
 * showTimeout and timeoutSeconds: optional timeout controls.
 
 Call this with only the fields you are changing. After calling it, briefly tell the user which fields you filled and ask them to review anything uncertain.`;
@@ -88,6 +89,11 @@ const AUTOMATION_FORM_UPDATE_PARAMETERS: ClientToolSpec["parameters"] = {
           description:
             "Agent profile id for this automation. Empty uses the active agent profile and does not change the conversation.",
         },
+        targetId: {
+          type: "string",
+          description:
+            "Execution target id, e.g. a governed sandbox backend. Empty selects the deployment default.",
+        },
         showTimeout: { type: "boolean" },
         timeoutSeconds: { type: "string" },
       },
@@ -103,16 +109,36 @@ const AUTOMATION_FORM_UPDATE_PARAMETERS: ClientToolSpec["parameters"] = {
 };
 
 /**
+ * The execution-target section of the form tool description, from the
+ * deployment's capabilities. Without targets the section is omitted: the
+ * deployment default is the only choice, and an empty targetId is correct.
+ */
+function describeExecutionTargets(
+  capabilities: DeploymentCapabilities | null | undefined,
+): string {
+  const targets = capabilities?.targets ?? [];
+  if (targets.length === 0) {
+    return "";
+  }
+  return [
+    "",
+    "Execution targets on this deployment (use exactly these targetId values):",
+    ...targets.map((target) => `- ${target.id} (${target.name})`),
+  ].join("\n");
+}
+
+/**
  * The form tool for one setup conversation. Its description names the event
  * sources the deployment reports, so the assistant fills `eventSource`,
- * `eventKey` and `eventFilter` from what this instance delivers.
+ * `eventKey` and `eventFilter` from what this instance delivers, and the
+ * execution targets it may point the automation at.
  */
 export function buildAutomationFormUpdateClientTool(
   capabilities?: DeploymentCapabilities | null,
 ): ClientToolSpec {
   return {
     name: AUTOMATION_FORM_UPDATE_TOOL_NAME,
-    description: `${AUTOMATION_FORM_UPDATE_DESCRIPTION}\n\n${describeEventSources(capabilities)}`,
+    description: `${AUTOMATION_FORM_UPDATE_DESCRIPTION}${describeExecutionTargets(capabilities)}\n\n${describeEventSources(capabilities)}`,
     parameters: AUTOMATION_FORM_UPDATE_PARAMETERS,
     annotations: {
       readOnlyHint: false,
