@@ -50,6 +50,26 @@ export const GOVERNED_CONVERSATION_RUNTIME_CAPABILITY =
   "governed_conversation_runtime_v1";
 
 /**
+ * Capability a control-plane agent server advertises on `/server_info`.
+ *
+ * The server still serves settings, the conversation catalog and persisted
+ * event reads, but it does not start, resume or recover a conversation. The
+ * ingress advertises it so Canvas routes every new chat to an execution
+ * backend.
+ */
+export const CONVERSATION_EXECUTION_DISABLED_CAPABILITY =
+  "conversation_execution_disabled_v1";
+
+export function isConversationExecutionDisabled(
+  info: AgentServerInfo | null | undefined,
+): boolean {
+  return (
+    info?.capabilities?.includes(CONVERSATION_EXECUTION_DISABLED_CAPABILITY) ??
+    false
+  );
+}
+
+/**
  * Whether this backend runs conversations in a governed sandbox.
  *
  * A server that advertises the governed-runtime capability is governed. A

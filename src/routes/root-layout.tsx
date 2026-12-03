@@ -17,6 +17,12 @@ import {
 import { SidebarMobileMenuBar } from "#/components/features/sidebar/sidebar-mobile-menu-bar";
 import { LicenseBanner } from "#/components/features/alerts/license-banner";
 import { useSettings } from "#/hooks/query/use-settings";
+import { useConversationWorkspace } from "#/hooks/query/use-conversation-workspace";
+import {
+  useActiveBackend,
+  useActiveBackendContext,
+} from "#/contexts/active-backend-context";
+import { getConfiguredDefaultChatBackend } from "#/api/backend-registry/active-store";
 import { useEnsureActiveProfile } from "#/hooks/use-ensure-active-profile";
 import { useMigrateDefaultAgentProfile } from "#/hooks/use-migrate-default-agent-profile";
 import { useMigrateEnabledSkills } from "#/hooks/use-migrate-enabled-skills";
@@ -159,6 +165,62 @@ function DocumentTitle() {
   return <title>{appTitle}</title>;
 }
 
+/**
+ * Move the new-chat screen off a control-plane backend.
+ *
+ * The ingress serves settings, discovery and the automation API but never
+ * starts a conversation. On the chat screen, follow the configured chat
+ * backend so the composer uses an execution backend. Settings keep the active
+ * backend, so an operator can still edit the ingress itself.
+ */
+function DefaultChatBackendRedirect() {
+  const location = useLocation();
+  const { backend } = useActiveBackend();
+  const { setActive } = useActiveBackendContext();
+  const { executionDisabled } = useConversationWorkspace();
+  const targetId = getConfiguredDefaultChatBackend()?.id ?? null;
+  const onChatScreen =
+    location.pathname === "/" ||
+    location.pathname === "/conversations" ||
+    location.pathname === "/launch";
+
+  React.useEffect(() => {
+    if (!onChatScreen || !executionDisabled || !targetId) return;
+    if (targetId === backend.id) return;
+    setActive(targetId);
+  }, [backend.id, executionDisabled, onChatScreen, setActive, targetId]);
+
+  return null;
+}
+
+/**
+ * Drop a discovery "ingress" label when the server says it executes.
+ *
+ * The role is a pre-probe hint. A single-server deployment can carry the
+ * label while its capability list has no `conversation_execution_disabled_v1`,
+ * and a rollback clears the capability before the discovery document changes.
+ * Clearing the stale role keeps the backend selectable as a chat default.
+ */
+function ControlPlaneRoleSync() {
+  const { backend } = useActiveBackend();
+  const { updateBackend } = useActiveBackendContext();
+  const { executionDisabled, serverInfoLoading } = useConversationWorkspace();
+
+  React.useEffect(() => {
+    if (serverInfoLoading || executionDisabled) return;
+    if (backend.role !== "ingress") return;
+    updateBackend(backend.id, { role: undefined });
+  }, [
+    backend.id,
+    backend.role,
+    executionDisabled,
+    serverInfoLoading,
+    updateBackend,
+  ]);
+
+  return null;
+}
+
 function MainAppContent() {
   const location = useLocation();
   const { data: settings } = useSettings();
@@ -210,6 +272,8 @@ function MainAppContent() {
             )}
           >
             <DocumentTitle />
+            <DefaultChatBackendRedirect />
+            <ControlPlaneRoleSync />
             <TitleBarDragRegion />
             <Sidebar />
 

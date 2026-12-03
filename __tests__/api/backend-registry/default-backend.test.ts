@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   __resetActiveStoreForTests,
   getActiveBackend,
+  getConfiguredDefaultChatBackend,
   setActiveSelection,
 } from "#/api/backend-registry/active-store";
 import { __resetHealthStoreForTests } from "#/api/backend-registry/health-store";
@@ -56,6 +57,29 @@ afterEach(() => {
 });
 
 describe("configured default backend", () => {
+  it("never resolves the ingress as the chat backend", () => {
+    const ingress = { ...firstBackend, role: "ingress" };
+    writeBackends([ingress, secondBackend]);
+    writeStoredDefaultBackendId(ingress.id);
+    __resetActiveStoreForTests();
+
+    expect(getConfiguredDefaultChatBackend()).toBeNull();
+
+    writeStoredDefaultBackendId(secondBackend.id);
+    __resetActiveStoreForTests();
+
+    expect(getConfiguredDefaultChatBackend()).toEqual(secondBackend);
+  });
+
+  it("keeps a single-server deployment's only ingress backend usable", () => {
+    const ingress = { ...firstBackend, role: "ingress" };
+    writeBackends([ingress]);
+    writeStoredDefaultBackendId(ingress.id);
+    __resetActiveStoreForTests();
+
+    expect(getConfiguredDefaultChatBackend()).toEqual(ingress);
+  });
+
   it("starts a new run on the default even when another local backend is first", () => {
     writeBackends([firstBackend, secondBackend]);
     writeStoredDefaultBackendId(secondBackend.id);

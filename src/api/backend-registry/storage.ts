@@ -38,6 +38,7 @@ function isValidBackend(value: unknown): value is Backend {
     typeof v.apiKey === "string" &&
     isValidKind(v.kind) &&
     isValidAuthMode(v.authMode) &&
+    (v.role === undefined || typeof v.role === "string") &&
     (v.connectionRevision === undefined ||
       (typeof v.connectionRevision === "number" &&
         Number.isSafeInteger(v.connectionRevision) &&

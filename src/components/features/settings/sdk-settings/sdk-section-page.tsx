@@ -130,6 +130,12 @@ export interface SettingsSourceConfig {
   excludeKeys?: Set<string>;
   /** Choice values to hide, by field key. */
   excludeChoices?: Record<string, string[]>;
+  /** Choice labels to replace, by field key and choice value. */
+  choiceLabels?: Record<string, Record<string, string>>;
+  /** Field descriptions to replace, by field key. */
+  fieldDescriptions?: Record<string, string>;
+  /** Field keys the backend owns, rendered disabled. */
+  readOnlyKeys?: Set<string>;
 }
 
 export interface SdkSectionHeaderProps {
@@ -269,31 +275,19 @@ export function SdkSectionPage({
 
   const sourcesSignature = React.useMemo(
     () =>
-      JSON.stringify(
-        settingsSources.map((s) => ({
-          source: s.settingsSource,
-          sectionKeys: s.sectionKeys,
-          excludeKeys: s.excludeKeys ? Array.from(s.excludeKeys).sort() : null,
-          excludeChoices: s.excludeChoices ?? null,
-        })),
+      JSON.stringify(settingsSources, (_key, value) =>
+        value instanceof Set ? Array.from(value).sort() : value,
       ),
     [settingsSources],
   );
 
-  const resolvedSourceConfigs = React.useMemo<SettingsSourceConfig[]>(() => {
-    const parsed = JSON.parse(sourcesSignature) as Array<{
-      source: SettingsValueSource;
-      sectionKeys: string[];
-      excludeKeys: string[] | null;
-      excludeChoices: Record<string, string[]> | null;
-    }>;
-    return parsed.map((p) => ({
-      settingsSource: p.source,
-      sectionKeys: p.sectionKeys,
-      excludeKeys: p.excludeKeys ? new Set(p.excludeKeys) : undefined,
-      excludeChoices: p.excludeChoices ?? undefined,
-    }));
-  }, [sourcesSignature]);
+  // The signature is the stable key: callers pass a new array object on every
+  // render, so the array itself cannot key this memo.
+
+  const resolvedSourceConfigs = React.useMemo<SettingsSourceConfig[]>(
+    () => settingsSources,
+    [sourcesSignature],
+  );
 
   const getSchemaForSource = React.useCallback(
     (source: SettingsValueSource) =>
@@ -324,6 +318,8 @@ export function SdkSectionPage({
         // twice and React sees duplicate section keys.
         const seenKeys = new Set<string>();
         const excludeChoices = src.excludeChoices ?? {};
+        const choiceLabels = src.choiceLabels ?? {};
+        const fieldDescriptions = src.fieldDescriptions ?? {};
         const filteredSchema: SettingsSchema = {
           ...schema,
           sections: schema.sections
@@ -334,17 +330,28 @@ export function SdkSectionPage({
             })
             .map((s) => ({
               ...s,
-              fields: s.fields.map((field) =>
-                excludeChoices[field.key]
-                  ? {
-                      ...field,
-                      choices: field.choices.filter(
-                        (c) =>
-                          !excludeChoices[field.key].includes(String(c.value)),
-                      ),
-                    }
-                  : field,
-              ),
+              fields: s.fields.map((field) => {
+                const hiddenChoices = excludeChoices[field.key] ?? [];
+                const labels = choiceLabels[field.key];
+                const description = fieldDescriptions[field.key];
+                if (
+                  hiddenChoices.length === 0 &&
+                  !labels &&
+                  description === undefined
+                ) {
+                  return field;
+                }
+                return {
+                  ...field,
+                  ...(description === undefined ? {} : { description }),
+                  choices: field.choices
+                    .filter((c) => !hiddenChoices.includes(String(c.value)))
+                    .map((c) => {
+                      const label = labels?.[String(c.value)];
+                      return label ? { ...c, label } : c;
+                    }),
+                };
+              }),
             })),
         };
         return { ...src, filteredSchema };
@@ -800,7 +807,10 @@ export function SdkSectionPage({
                     <SchemaField
                       field={field}
                       value={sourceValues[field.key]}
-                      isDisabled={isReadOnly}
+                      isDisabled={
+                        isReadOnly ||
+                        (src.readOnlyKeys?.has(field.key) ?? false)
+                      }
                       onChange={(nextValue) =>
                         handleFieldChange(field.key, nextValue)
                       }

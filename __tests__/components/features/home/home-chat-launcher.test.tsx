@@ -845,6 +845,24 @@ describe("HomeChatLauncher", () => {
     );
   });
 
+  it("asks for a chat backend on a control-plane backend", async () => {
+    mockUseConversationWorkspace.mockReturnValue({
+      isolated: false,
+      executionDisabled: true,
+      unsupportedMessage: null,
+    });
+    renderLauncher();
+    const user = userEvent.setup();
+
+    expect(screen.getByTestId("home-chat-backend-required")).toHaveTextContent(
+      "HOME$CHAT_BACKEND_REQUIRED",
+    );
+    expect(screen.getByTestId("stub-chat-submit")).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "SETTINGS$TITLE" }));
+    expect(mockNavigate).toHaveBeenCalledWith("/settings/runtime");
+  });
+
   it("offers Local or Docker before a workspace is opened", async () => {
     mockUseConversationWorkspace.mockReturnValue({
       isolated: false,
@@ -1495,7 +1513,9 @@ describe("HomeChatLauncher", () => {
     ).toBe(true);
 
     // Return to the composer from the failed-launch view and retry.
-    await user.click(await screen.findByRole("button", { name: "BUTTON$EDIT" }));
+    await user.click(
+      await screen.findByRole("button", { name: "BUTTON$EDIT" }),
+    );
     await user.click(screen.getByTestId("stub-chat-submit"));
     await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(2));
     expect(createSpy.mock.lastCall?.[0]).toMatchObject({

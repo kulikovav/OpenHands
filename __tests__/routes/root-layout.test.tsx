@@ -1,10 +1,25 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoutesStub, data, Link } from "react-router";
 import MainApp, { ErrorBoundary } from "#/routes/root-layout";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
+import {
+  __resetActiveStoreForTests,
+  getActiveSelection,
+  getRegisteredBackends,
+  setActiveSelection,
+  setRegisteredBackends,
+} from "#/api/backend-registry/active-store";
+import { writeStoredDefaultBackendId } from "#/api/backend-registry/storage";
+import type { Backend } from "#/api/backend-registry/types";
 import { I18nKey } from "#/i18n/declaration";
 
 const useConfigMock = vi.fn();
@@ -18,6 +33,11 @@ const syncTelemetryConsentMock = vi.fn();
 const syncAutomationTelemetryConsentMock = vi.fn();
 const telemetryIdentityMock = vi.fn();
 const syncDocumentLanguageMock = vi.fn();
+const conversationWorkspaceMock = vi.fn();
+
+vi.mock("#/hooks/query/use-conversation-workspace", () => ({
+  useConversationWorkspace: () => conversationWorkspaceMock(),
+}));
 
 vi.mock("#/hooks/query/use-config", () => ({
   useConfig: () => useConfigMock(),
@@ -213,6 +233,10 @@ function renderRouteError(thrown: unknown) {
 describe("root layout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    conversationWorkspaceMock.mockReturnValue({ executionDisabled: false });
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    __resetActiveStoreForTests();
     useConfigMock.mockReturnValue({
       isLoading: false,
       data: {
@@ -471,6 +495,61 @@ describe("root layout", () => {
 
     expect(await screen.findByTestId("command-menu")).toBeInTheDocument();
     expect(screen.queryByTestId("alert-banner")).not.toBeInTheDocument();
+  });
+
+  describe("control-plane backend", () => {
+    const ingressBackend: Backend = {
+      id: "default-local",
+      name: "Local",
+      host: "http://ingress.local",
+      apiKey: "key",
+      kind: "local",
+      role: "ingress",
+    };
+
+    const chatBackend: Backend = {
+      id: "gov-region-ru1",
+      name: "gov-region-ru1",
+      host: "http://chat.local",
+      apiKey: "key",
+      kind: "local",
+      role: "slot",
+    };
+
+    beforeEach(() => {
+      setRegisteredBackends([ingressBackend, chatBackend]);
+      setActiveSelection({ backendId: ingressBackend.id });
+      writeStoredDefaultBackendId(chatBackend.id);
+      conversationWorkspaceMock.mockReturnValue({ executionDisabled: true });
+    });
+
+    it("moves the new-chat screen to the default chat backend", async () => {
+      renderMainApp("/");
+
+      await waitFor(() =>
+        expect(getActiveSelection()?.backendId).toBe(chatBackend.id),
+      );
+    });
+
+    it("keeps the control-plane backend active on settings", async () => {
+      renderMainApp("/settings");
+
+      expect(await screen.findByTestId("outlet-content")).toBeInTheDocument();
+      expect(getActiveSelection()?.backendId).toBe(ingressBackend.id);
+    });
+
+    it("clears a stale ingress role when the server reports it executes", async () => {
+      conversationWorkspaceMock.mockReturnValue({
+        executionDisabled: false,
+        serverInfoLoading: false,
+      });
+
+      renderMainApp("/settings");
+
+      await waitFor(() =>
+        expect(getRegisteredBackends()[0]?.role).toBeUndefined(),
+      );
+    });
   });
 
   describe("macOS desktop title bar", () => {

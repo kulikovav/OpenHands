@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiscoveryBackend } from "#/api/discovery/discovery-backends.api";
 import {
   __resetActiveStoreForTests,
+  getRegisteredBackends,
   setActiveSelection,
   setRegisteredBackends,
 } from "#/api/backend-registry/active-store";
@@ -9,6 +10,7 @@ import {
   discoveryBackendId,
   isDiscoveryBackend,
   seedDiscoveryBackends,
+  seedDiscoveryBackendsIntoRegistry,
 } from "#/api/backend-registry/discovery-seed";
 import type { Backend } from "#/api/backend-registry/types";
 
@@ -78,6 +80,7 @@ describe("seedDiscoveryBackends", () => {
         host: "https://backend-1.oh.example.com",
         apiKey: SESSION_KEY,
         kind: "local",
+        role: "slot",
       },
       {
         id: discoveryBackendId("automation-runs"),
@@ -85,6 +88,7 @@ describe("seedDiscoveryBackends", () => {
         host: "https://automation-runs1.oh.example.com",
         apiKey: SESSION_KEY,
         kind: "local",
+        role: "automations",
       },
       {
         id: discoveryBackendId("openshell"),
@@ -92,6 +96,7 @@ describe("seedDiscoveryBackends", () => {
         host: "https://oh-backend1.ru1.example.com",
         apiKey: SESSION_KEY,
         kind: "local",
+        role: "slot",
       },
     ]);
   });
@@ -110,8 +115,39 @@ describe("seedDiscoveryBackends", () => {
     // Act
     const seeded = seedDiscoveryBackends([discoveryEntry()], [handAdded]);
 
-    // Assert
-    expect(seeded).toEqual([handAdded]);
+    // Assert — the record and key stay; the deployment role is the document's.
+    expect(seeded).toEqual([{ ...handAdded, role: "slot" }]);
+  });
+
+  it("marks the registered ingress with the control-plane role", () => {
+    const seeded = seedDiscoveryBackends(
+      [
+        discoveryEntry({
+          name: "ingress",
+          role: "ingress",
+          url: manualBackend.host,
+        }),
+      ],
+      [manualBackend],
+    );
+
+    expect(seeded).toEqual([{ ...manualBackend, role: "ingress" }]);
+  });
+
+  it("writes a role the document adds to a registered backend", () => {
+    setRegisteredBackends([manualBackend]);
+
+    seedDiscoveryBackendsIntoRegistry([
+      discoveryEntry({
+        name: "ingress",
+        role: "ingress",
+        url: manualBackend.host,
+      }),
+    ]);
+
+    expect(getRegisteredBackends()).toEqual([
+      { ...manualBackend, role: "ingress" },
+    ]);
   });
 
   it("seeds the key that fetched the discovery document", () => {
