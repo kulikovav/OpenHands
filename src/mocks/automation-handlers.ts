@@ -17,7 +17,10 @@ import type {
 } from "#/types/automation";
 import { AutomationRunStatus } from "#/types/automation";
 import { MOCK_AUTOMATIONS_RESPONSE } from "./automations.mock";
-import { MOCK_AUTOMATION_RUNS } from "./automation-runs.mock";
+import {
+  MOCK_AUTOMATION_RUNS,
+  MOCK_AUTOMATION_RUN_LOGS,
+} from "./automation-runs.mock";
 import { randomUUID } from "#/utils/random-uuid";
 
 // The built-in Data Center sources (OpenHands/automation 1.27.0) are newer
@@ -566,6 +569,21 @@ export const AUTOMATION_HANDLERS = [
     };
 
     return HttpResponse.json(response);
+  }),
+
+  // GET /api/automation/v1/runs/:runId/logs — Read a job run's captured output
+  http.get("*/api/automation/v1/runs/:runId/logs", async ({ params }) => {
+    await delay(150);
+
+    const logs = MOCK_AUTOMATION_RUN_LOGS[params.runId as string];
+    if (!logs) {
+      return HttpResponse.json(
+        { detail: "Run logs not found" },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json(logs);
   }),
 
   // GET /api/automation/v1/:id — Get automation detail

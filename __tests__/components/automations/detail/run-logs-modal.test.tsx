@@ -8,12 +8,17 @@ import { I18nKey } from "#/i18n/declaration";
 import { RunLogsModal } from "#/components/features/automations/detail/run-logs-modal";
 import { AutomationRunStatus, type AutomationRun } from "#/types/automation";
 
-const { useBashCommandLogsMock } = vi.hoisted(() => ({
+const { useBashCommandLogsMock, useAutomationRunLogsMock } = vi.hoisted(() => ({
   useBashCommandLogsMock: vi.fn(),
+  useAutomationRunLogsMock: vi.fn(),
 }));
 
 vi.mock("#/hooks/query/use-bash-command-logs", () => ({
   useBashCommandLogs: useBashCommandLogsMock,
+}));
+
+vi.mock("#/hooks/query/use-automation-run-logs", () => ({
+  useAutomationRunLogs: useAutomationRunLogsMock,
 }));
 
 // The debug button owns its own query/navigation stack; stub it so these tests
@@ -41,18 +46,19 @@ function baseResult() {
     isPending: false,
     isResolvingConversation: false,
     sandboxIssue: null as
-      | null
-      | "missing"
-      | "paused"
-      | "starting"
-      | "errored"
-      | "unreachable",
+      null | "missing" | "paused" | "starting" | "errored" | "unreachable",
     conversationMissing: false,
   };
 }
 
 beforeEach(() => {
   useBashCommandLogsMock.mockReset();
+  useAutomationRunLogsMock.mockReset();
+  useAutomationRunLogsMock.mockReturnValue({
+    data: undefined,
+    error: null,
+    isFetching: false,
+  });
 });
 
 afterEach(() => {
@@ -65,8 +71,11 @@ describe("RunLogsModal", () => {
     const { container } = render(
       <RunLogsModal
         isOpen={false}
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -92,8 +101,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -124,8 +136,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -159,8 +174,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -199,8 +217,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -240,8 +261,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -262,8 +286,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
       />,
     );
@@ -303,8 +330,11 @@ describe("RunLogsModal", () => {
       render(
         <RunLogsModal
           isOpen
-          conversationId="conv-1"
-          bashCommandId="cmd-1"
+          source={{
+            kind: "conversation",
+            conversationId: "conv-1",
+            bashCommandId: "cmd-1",
+          }}
           onClose={() => {}}
         />,
       );
@@ -327,8 +357,11 @@ describe("RunLogsModal", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={onClose}
       />,
     );
@@ -355,8 +388,11 @@ describe("RunLogsModal — run inspection summary", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun({
           error_detail: "Environment variable HUBSPOT_API_KEY is missing.",
@@ -407,8 +443,11 @@ describe("RunLogsModal — run inspection summary", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun({
           status: AutomationRunStatus.FAILED,
@@ -430,8 +469,11 @@ describe("RunLogsModal — run inspection summary", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun({
           status: AutomationRunStatus.FAILED,
@@ -457,8 +499,11 @@ describe("RunLogsModal — run inspection summary", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun({
           run_metadata: {
@@ -494,8 +539,11 @@ describe("RunLogsModal — run inspection summary", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun({
           run_metadata: {
@@ -532,8 +580,11 @@ describe("RunLogsModal — Debug with OpenHands button", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun(AutomationRunStatus.FAILED)}
       />,
@@ -548,8 +599,11 @@ describe("RunLogsModal — Debug with OpenHands button", () => {
     render(
       <RunLogsModal
         isOpen
-        conversationId="conv-1"
-        bashCommandId="cmd-1"
+        source={{
+          kind: "conversation",
+          conversationId: "conv-1",
+          bashCommandId: "cmd-1",
+        }}
         onClose={() => {}}
         run={makeRun(AutomationRunStatus.COMPLETED)}
       />,
@@ -557,5 +611,112 @@ describe("RunLogsModal — Debug with OpenHands button", () => {
     expect(
       screen.queryByTestId("debug-automation-button-stub"),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("RunLogsModal — governed job run", () => {
+  function jobResult(
+    overrides: Partial<{
+      stdout: string | null;
+      stderr: string | null;
+      stdout_truncated: boolean;
+      stderr_truncated: boolean;
+      state: "pending" | "available" | "unavailable" | "expired";
+    }> = {},
+  ) {
+    return {
+      data: {
+        stdout: null,
+        stderr: null,
+        stdout_truncated: false,
+        stderr_truncated: false,
+        state: "available",
+        ...overrides,
+      },
+      error: null,
+      isFetching: false,
+    };
+  }
+
+  function renderJob() {
+    return render(
+      <RunLogsModal
+        isOpen
+        source={{ kind: "job", runId: "run-1" }}
+        onClose={() => {}}
+      />,
+    );
+  }
+
+  it("renders the job run's stdout from the automation service", () => {
+    useBashCommandLogsMock.mockReturnValue(makeHookResult());
+    useAutomationRunLogsMock.mockReturnValue(
+      jobResult({ stdout: "checked 4 pull requests\n" }),
+    );
+
+    renderJob();
+
+    expect(useAutomationRunLogsMock).toHaveBeenCalledWith("run-1", true);
+    expect(screen.getByTestId("run-logs-output-stdout")).toHaveTextContent(
+      "checked 4 pull requests",
+    );
+  });
+
+  it("switches to the job run's stderr", () => {
+    useBashCommandLogsMock.mockReturnValue(makeHookResult());
+    useAutomationRunLogsMock.mockReturnValue(
+      jobResult({ stderr: "exit status 1\n" }),
+    );
+
+    renderJob();
+    fireEvent.click(screen.getAllByRole("tab")[1]);
+
+    expect(screen.getByTestId("run-logs-output-stderr")).toHaveTextContent(
+      "exit status 1",
+    );
+  });
+
+  it("marks truncated output", () => {
+    useBashCommandLogsMock.mockReturnValue(makeHookResult());
+    useAutomationRunLogsMock.mockReturnValue(
+      jobResult({ stdout: "tail\n", stdout_truncated: true }),
+    );
+
+    renderJob();
+
+    expect(screen.getByTestId("run-logs-truncated")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["pending", I18nKey.AUTOMATIONS$DETAIL$LOGS_STATE_PENDING],
+    ["unavailable", I18nKey.AUTOMATIONS$DETAIL$LOGS_STATE_UNAVAILABLE],
+    ["expired", I18nKey.AUTOMATIONS$DETAIL$LOGS_STATE_EXPIRED],
+  ] as const)("shows the %s state instead of an empty stream", (state, key) => {
+    useBashCommandLogsMock.mockReturnValue(makeHookResult());
+    useAutomationRunLogsMock.mockReturnValue(jobResult({ state }));
+
+    renderJob();
+
+    expect(screen.getByTestId(`run-logs-job-state-${state}`)).toHaveTextContent(
+      key,
+    );
+    // No conversation exists for a job, so the transcript-missing hint must
+    // not appear.
+    expect(
+      screen.queryByText(I18nKey.AUTOMATIONS$DETAIL$LOGS_CONVERSATION_MISSING),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reports a failed job log read", () => {
+    useBashCommandLogsMock.mockReturnValue(makeHookResult());
+    useAutomationRunLogsMock.mockReturnValue({
+      data: undefined,
+      error: new Error("not allowed"),
+      isFetching: false,
+    });
+
+    renderJob();
+
+    expect(screen.getByText(/not allowed/)).toBeInTheDocument();
   });
 });

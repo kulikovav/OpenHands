@@ -1,5 +1,5 @@
 import { AutomationRunStatus } from "#/types/automation";
-import type { AutomationRun } from "#/types/automation";
+import type { AutomationRun, AutomationRunLogs } from "#/types/automation";
 
 const daysAgo = (days: number, hour = 9) => {
   const d = new Date(Date.now() - days * 86_400_000);
@@ -67,6 +67,52 @@ function makeInFlightRun(
   };
 }
 
+/**
+ * A governed job run: the service ran the bundle entrypoint and keeps its
+ * output, so the run has neither a conversation nor a bash command. Its logs
+ * come from `MOCK_AUTOMATION_RUN_LOGS` below.
+ */
+function makeJobRun(
+  id: string,
+  status: AutomationRunStatus,
+  startedDaysAgo: number,
+  hour = 9,
+): AutomationRun {
+  const started = daysAgo(startedDaysAgo, hour);
+  return {
+    id,
+    status,
+    conversation_id: null,
+    bash_command_id: null,
+    execution_mode: "job",
+    error_detail:
+      status === AutomationRunStatus.FAILED
+        ? "Process exited with code 1"
+        : null,
+    started_at: started,
+    completed_at: new Date(new Date(started).getTime() + 120_000).toISOString(),
+  };
+}
+
+/** Captured entrypoint output for the job runs above. */
+export const MOCK_AUTOMATION_RUN_LOGS: Record<string, AutomationRunLogs> = {
+  "r4-03": {
+    stdout: "Checked 12 open pull requests.\nNo changes were needed.\n",
+    stderr: null,
+    stdout_truncated: false,
+    stderr_truncated: false,
+    state: "available",
+  },
+  "r4-04": {
+    stdout: "Cloning target repository...\nRunning tests...\n",
+    stderr:
+      'Traceback (most recent call last):\n  File "main.py", line 42\nRuntimeError: tests failed\n',
+    stdout_truncated: false,
+    stderr_truncated: false,
+    state: "available",
+  },
+};
+
 // Newest run first: the cards and home rows read runs[0] as the latest, so
 // the in-flight rows below are the ones they show. Only three automations get
 // one: `latestRun` also drives health, "Last run" and the status badge, so a
@@ -133,6 +179,10 @@ export const MOCK_AUTOMATION_RUNS: Record<string, AutomationRun[]> = {
   "a1000000-0000-0000-0000-000000000004": [
     makeRun("r4-01", AutomationRunStatus.FAILED, 14, 11, false), // Failed before sandbox creation
     makeRun("r4-02", AutomationRunStatus.COMPLETED, 21, 11),
+    // Governed job runs: no conversation or sandbox, output kept by the
+    // automation service.
+    makeJobRun("r4-03", AutomationRunStatus.COMPLETED, 0, 12),
+    makeJobRun("r4-04", AutomationRunStatus.FAILED, 1, 12),
   ],
   "a1000000-0000-0000-0000-000000000005": [],
   "a1000000-0000-0000-0000-000000000006": [

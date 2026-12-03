@@ -26,19 +26,30 @@ vi.mock("#/components/features/automations/detail/run-logs-modal", () => ({
   RunLogsModal: ({
     isOpen,
     onClose,
-    bashCommandId,
-    sandboxId,
+    source,
   }: {
     isOpen: boolean;
     onClose: () => void;
-    bashCommandId: string | null;
-    sandboxId?: string | null;
+    source:
+      | { kind: "job"; runId: string }
+      | {
+          kind: "conversation";
+          conversationId: string | null;
+          bashCommandId: string | null;
+          sandboxId?: string | null;
+        };
   }) =>
     isOpen ? (
       <div
         data-testid="logs-modal"
-        data-bash-command-id={bashCommandId}
-        data-sandbox-id={sandboxId ?? ""}
+        data-source-kind={source.kind}
+        data-run-id={source.kind === "job" ? source.runId : ""}
+        data-bash-command-id={
+          source.kind === "conversation" ? source.bashCommandId : ""
+        }
+        data-sandbox-id={
+          source.kind === "conversation" ? (source.sandboxId ?? "") : ""
+        }
       >
         <button type="button" onClick={onClose}>
           close
@@ -106,6 +117,26 @@ describe("ActivityLogItem — logs button", () => {
     renderItem(makeRun({ bash_command_id: null }));
     expect(
       screen.queryByRole("button", { name: LOGS_BUTTON_NAME }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders a job run's logs button without a bash command or conversation", () => {
+    renderItem(
+      makeRun({
+        conversation_id: null,
+        bash_command_id: null,
+        execution_mode: "job",
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: LOGS_BUTTON_NAME }));
+
+    const modal = screen.getByTestId("logs-modal");
+    expect(modal).toHaveAttribute("data-source-kind", "job");
+    expect(modal).toHaveAttribute("data-run-id", "run-1");
+    // A job has no transcript, so its absence is not reported as missing.
+    expect(
+      screen.queryByText(I18nKey.AUTOMATIONS$DETAIL$NO_CONVERSATION),
     ).not.toBeInTheDocument();
   });
 
@@ -642,9 +673,7 @@ describe("ActivityLogItem — governed run", () => {
   });
 
   it("shows a removed target's snapshot name", () => {
-    renderItem(
-      makeRun({ target_id: "removed", target_name: "Retired pilot" }),
-    );
+    renderItem(makeRun({ target_id: "removed", target_name: "Retired pilot" }));
 
     expect(screen.getByTestId("run-target-name")).toHaveTextContent(
       "Retired pilot",

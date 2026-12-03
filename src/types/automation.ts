@@ -309,6 +309,31 @@ export interface AutomationRunStatusDetail {
   [key: string]: unknown;
 }
 
+/**
+ * How the automation service executed the run. `"job"` runs the bundle's
+ * entrypoint as a governed job: the service captures the process output and
+ * keeps it after the sandbox is deleted, and the run needs no conversation.
+ * Absent or null on older records and on conversation-backed runs, which
+ * expose their output through the agent-server bash command instead.
+ */
+export type AutomationRunExecutionMode = "job";
+
+/** Availability of a job run's captured output. */
+export type AutomationRunLogState =
+  "pending" | "available" | "unavailable" | "expired";
+
+/**
+ * A job run's captured entrypoint output.
+ * Backend: GET /api/automation/v1/runs/{run_id}/logs
+ */
+export interface AutomationRunLogs {
+  stdout: string | null;
+  stderr: string | null;
+  stdout_truncated: boolean;
+  stderr_truncated: boolean;
+  state: AutomationRunLogState;
+}
+
 export interface AutomationRun {
   id: string;
   status: AutomationRunStatus;
@@ -329,6 +354,11 @@ export interface AutomationRun {
    * automation service that predates the field.
    */
   sandbox_id?: string | null;
+  /**
+   * `"job"` when the service ran the bundle entrypoint itself and persists
+   * its output; absent or null on older records and conversation-backed runs.
+   */
+  execution_mode?: AutomationRunExecutionMode | null;
   error_detail: string | null;
   status_detail?: AutomationRunStatusDetail | null;
   run_metadata?: AutomationRunMetadata | null;
