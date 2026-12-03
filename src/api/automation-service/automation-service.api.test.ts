@@ -987,3 +987,60 @@ describe("AutomationService key-value store reads", () => {
     expect(localAxios.get).not.toHaveBeenCalled();
   });
 });
+
+describe("AutomationService.getAutomationRunLogs", () => {
+  const logs = {
+    stdout: "checked 4 pull requests\n",
+    stderr: null,
+    stdout_truncated: false,
+    stderr_truncated: false,
+    state: "available" as const,
+  };
+
+  beforeEach(() => {
+    setRegisteredBackends([localBackend]);
+    setActiveSelection({ backendId: localBackend.id });
+    localAxios.get.mockResolvedValue({ data: logs });
+  });
+
+  afterEach(() => {
+    setActiveSelection(null);
+    setRegisteredBackends([]);
+    vi.clearAllMocks();
+  });
+
+  it("reads a job run's logs from the local backend", async () => {
+    const result = await AutomationService.getAutomationRunLogs("run-1");
+
+    expect(localAxios.get).toHaveBeenCalledWith(
+      "/api/automation/v1/runs/run-1/logs",
+    );
+    expect(result).toEqual(logs);
+  });
+
+  it("encodes the run id in the path", async () => {
+    await AutomationService.getAutomationRunLogs("run/with/slashes");
+
+    expect(localAxios.get).toHaveBeenCalledWith(
+      "/api/automation/v1/runs/run%2Fwith%2Fslashes/logs",
+    );
+  });
+
+  it("routes the read through the cloud proxy on a cloud backend", async () => {
+    setRegisteredBackends([cloudBackend]);
+    setActiveSelection({ backendId: cloudBackend.id });
+    callCloudProxy.mockResolvedValueOnce(logs);
+
+    const result = await AutomationService.getAutomationRunLogs("run-1");
+
+    expect(callCloudProxy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backend: cloudBackend,
+        method: "GET",
+        path: "/api/automation/v1/runs/run-1/logs",
+      }),
+    );
+    expect(localAxios.get).not.toHaveBeenCalled();
+    expect(result).toEqual(logs);
+  });
+});

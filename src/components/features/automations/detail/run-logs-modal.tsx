@@ -6,6 +6,7 @@ import {
   useBashCommandLogs,
   type SandboxIssue,
 } from "#/hooks/query/use-bash-command-logs";
+import { useAutomationRunLogs } from "#/hooks/query/use-automation-run-logs";
 import type { BashOutput } from "@openhands/typescript-client";
 import { modalTitleLgMediumClassName } from "#/utils/modal-classes";
 import {
@@ -35,16 +36,26 @@ const SANDBOX_ISSUE_I18N: Record<SandboxIssue, I18nKey> = {
 
 type LogTab = "stdout" | "stderr";
 
+/**
+ * Where a run's logs come from.
+ *
+ * - `job`: the governed automation service ran the bundle entrypoint and
+ *   keeps its stdout/stderr, so the run needs no conversation and no sandbox.
+ * - `conversation`: the legacy path, where the output lives in the
+ *   agent-server as a bash command's `BashOutput` events.
+ */
+export type RunLogsSource =
+  | { kind: "job"; runId: string }
+  | {
+      kind: "conversation";
+      conversationId: string | null;
+      sandboxId?: string | null;
+      bashCommandId: string | null;
+    };
+
 interface RunLogsModalProps {
-  /** Conversation that owns the bash command. */
-  conversationId: string | null;
-  /**
-   * Cloud sandbox that ran the command; the runtime handle for runs with
-   * no conversation (script automations).
-   */
-  sandboxId?: string | null;
-  /** Bash command id to fetch logs for. */
-  bashCommandId: string | null;
+  /** The run's log origin; sees one branch or the other, never both. */
+  source: RunLogsSource;
   isOpen: boolean;
   onClose: () => void;
   /** The run these logs belong to; enables the debug action for failed runs. */
@@ -197,9 +208,7 @@ function RunInspectionSummary({ run }: { run: AutomationRun | undefined }) {
 }
 
 export function RunLogsModal({
-  conversationId,
-  sandboxId,
-  bashCommandId,
+  source,
   isOpen,
   onClose,
   run,
@@ -207,6 +216,15 @@ export function RunLogsModal({
 }: RunLogsModalProps) {
   const { t } = useTranslation("openhands");
   const [activeTab, setActiveTab] = useState<LogTab>("stdout");
+  const isJob = source.kind === "job";
+  const conversationId =
+    source.kind === "conversation" ? source.conversationId : null;
+  const sandboxId = source.kind === "conversation" ? source.sandboxId : null;
+  const bashCommandId =
+    source.kind === "conversation" ? source.bashCommandId : null;
+  const jobRunId = source.kind === "job" ? source.runId : null;
+
+  const jobLogs = useAutomationRunLogs(jobRunId, isOpen);
 
   const {
     data: outputs,
@@ -223,9 +241,10 @@ export function RunLogsModal({
   });
 
   // Reset to the default tab whenever the modal opens for a different run.
+  const sourceKey = isJob ? jobRunId : bashCommandId;
   useEffect(() => {
     if (isOpen) setActiveTab("stdout");
-  }, [isOpen, bashCommandId]);
+  }, [isOpen, sourceKey]);
 
   // Close on Escape.
   useEffect(() => {
@@ -247,9 +266,33 @@ export function RunLogsModal({
 
   if (!isOpen) return null;
 
-  const loading = isResolvingConversation || (isFetching && !outputs);
+  const legacyLoading = isResolvingConversation || (isFetching && !outputs);
+  const jobData = jobLogs.data;
+  const jobState = jobData?.state ?? null;
+  // A job read in flight has no data yet; a pending state is data that says
+  // the output is not ready, and polls until it flips.
+  const jobLoading = !jobData && jobLogs.isFetching;
+  const jobError = !jobData ? jobLogs.error : null;
+  const jobStatusMessage =
+    jobState === "pending"
+      ? t(I18nKey.AUTOMATIONS$DETAIL$LOGS_STATE_PENDING)
+      : jobState === "unavailable"
+        ? t(I18nKey.AUTOMATIONS$DETAIL$LOGS_STATE_UNAVAILABLE)
+        : jobState === "expired"
+          ? t(I18nKey.AUTOMATIONS$DETAIL$LOGS_STATE_EXPIRED)
+          : null;
+  const jobStream =
+    activeTab === "stdout" ? (jobData?.stdout ?? "") : (jobData?.stderr ?? "");
+  const jobTruncated =
+    activeTab === "stdout"
+      ? !!jobData?.stdout_truncated
+      : !!jobData?.stderr_truncated;
   const noBashCommand = !bashCommandId;
-  const activeBody = activeTab === "stdout" ? stdout : stderr;
+  const activeBody = isJob
+    ? jobStream
+    : activeTab === "stdout"
+      ? stdout
+      : stderr;
 
   const tabBaseClass =
     "border-b-2 px-3 py-2 text-sm font-normal transition-colors focus:outline-none";
@@ -333,40 +376,98 @@ export function RunLogsModal({
             aria-labelledby={`run-logs-tab-${activeTab}`}
             className="mt-3 automation-log-min-height rounded-lg border border-border bg-surface-deep dark:bg-black/40 p-4 font-mono text-xs"
           >
-            {noBashCommand && (
+            {isJob && (
+              <>
+                {jobLoading && (
+                  <p className="text-muted italic">
+                    {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_LOADING)}
+                  </p>
+                )}
+
+                {jobError && (
+                  <p className="text-danger">
+                    {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_ERROR)}:{" "}
+                    {String(jobError)}
+                  </p>
+                )}
+
+                {jobStatusMessage && (
+                  <p
+                    data-testid={`run-logs-job-state-${jobState}`}
+                    className="text-muted italic"
+                  >
+                    {jobStatusMessage}
+                  </p>
+                )}
+
+                {jobState === "available" && (
+                  <>
+                    <pre
+                      data-testid={`run-logs-output-${activeTab}`}
+                      className={`whitespace-pre-wrap break-words ${
+                        activeTab === "stderr" ? "text-danger" : "text-content"
+                      }`}
+                    >
+                      {activeBody.length > 0 ? (
+                        activeBody
+                      ) : (
+                        <span className="text-muted italic">
+                          {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_EMPTY)}
+                        </span>
+                      )}
+                    </pre>
+                    {jobTruncated && (
+                      <p
+                        data-testid="run-logs-truncated"
+                        className="mt-2 text-muted"
+                      >
+                        {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_TRUNCATED)}
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {!isJob && noBashCommand && (
               <p className="text-muted italic">
                 {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_NO_COMMAND)}
               </p>
             )}
 
-            {!noBashCommand && conversationMissing && (
+            {!isJob && !noBashCommand && conversationMissing && (
               <p className="text-muted italic">
                 {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_CONVERSATION_MISSING)}
               </p>
             )}
 
-            {!noBashCommand && !conversationMissing && sandboxIssue && (
-              <p
-                data-testid={`run-logs-sandbox-issue-${sandboxIssue}`}
-                className="text-muted italic"
-              >
-                {t(SANDBOX_ISSUE_I18N[sandboxIssue])}
-              </p>
-            )}
+            {!isJob &&
+              !noBashCommand &&
+              !conversationMissing &&
+              sandboxIssue && (
+                <p
+                  data-testid={`run-logs-sandbox-issue-${sandboxIssue}`}
+                  className="text-muted italic"
+                >
+                  {t(SANDBOX_ISSUE_I18N[sandboxIssue])}
+                </p>
+              )}
 
-            {!noBashCommand &&
+            {!isJob &&
+              !noBashCommand &&
               !conversationMissing &&
               !sandboxIssue &&
-              loading && (
+              legacyLoading && (
                 <p className="text-muted italic">
                   {t(I18nKey.AUTOMATIONS$DETAIL$LOGS_LOADING)}
                 </p>
               )}
 
-            {!noBashCommand &&
+            {!isJob &&
+              !noBashCommand &&
               !conversationMissing &&
               !sandboxIssue &&
-              !loading &&
+              !legacyLoading &&
               error &&
               !outputs && (
                 <p className="text-danger">
@@ -374,7 +475,7 @@ export function RunLogsModal({
                 </p>
               )}
 
-            {!loading && !sandboxIssue && outputs && (
+            {!isJob && !legacyLoading && !sandboxIssue && outputs && (
               <pre
                 data-testid={`run-logs-output-${activeTab}`}
                 className={`whitespace-pre-wrap break-words ${
@@ -397,7 +498,7 @@ export function RunLogsModal({
               <DebugAutomationButton
                 run={run}
                 automation={automation}
-                stderr={stderr}
+                stderr={isJob ? (jobData?.stderr ?? "") : stderr}
               />
             </div>
           )}

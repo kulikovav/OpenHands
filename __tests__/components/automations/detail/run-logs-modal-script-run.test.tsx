@@ -49,9 +49,12 @@ function renderModal() {
     <QueryClientProvider client={queryClient}>
       <ActiveBackendProvider>
         <RunLogsModal
-          conversationId={null}
-          sandboxId="sb-1"
-          bashCommandId="cmd-1"
+          source={{
+            kind: "conversation",
+            conversationId: null,
+            sandboxId: "sb-1",
+            bashCommandId: "cmd-1",
+          }}
           isOpen
           onClose={() => {}}
         />

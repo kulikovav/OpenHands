@@ -3,6 +3,7 @@ import type {
   Automation,
   AutomationRunAsFilter,
   AutomationRun,
+  AutomationRunLogs,
   AutomationScriptBundle,
   AutomationSpec,
   AutomationTagCount,
@@ -905,6 +906,31 @@ class AutomationService {
     }
 
     const { data } = await localAutomationAxios.post<AutomationRun>(path);
+    return data;
+  }
+
+  /**
+   * Read a job run's captured entrypoint output. The service keeps the
+   * streams after it deletes the sandbox and applies the same organization
+   * and visibility checks as run history. The response carries a state so a
+   * still-running, unavailable, or expired record is distinguishable from an
+   * empty stream. `null` streams mean that channel wrote nothing.
+   * Backend: GET /api/automation/v1/runs/{run_id}/logs
+   */
+  static async getAutomationRunLogs(runId: string): Promise<AutomationRunLogs> {
+    const active = getActiveBackend().backend;
+    const path = `${AUTOMATION_BASE_PATH}/v1/runs/${encodeURIComponent(runId)}/logs`;
+
+    if (active.kind === "cloud") {
+      return callCloudProxy<AutomationRunLogs>({
+        backend: active,
+        method: "GET",
+        path,
+        headers: await buildAutomationRequestHeaders(),
+      });
+    }
+
+    const { data } = await localAutomationAxios.get<AutomationRunLogs>(path);
     return data;
   }
 

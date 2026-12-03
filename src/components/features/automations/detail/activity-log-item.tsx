@@ -16,7 +16,7 @@ import {
 } from "#/utils/automation-run-display";
 import { RunStatusBadge } from "./run-status-badge";
 import { RunPhase, shouldShowRunPhase } from "./run-phase";
-import { RunLogsModal } from "./run-logs-modal";
+import { RunLogsModal, type RunLogsSource } from "./run-logs-modal";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 
 interface ActivityLogItemProps {
@@ -71,7 +71,21 @@ export function ActivityLogItem({ run, automation }: ActivityLogItemProps) {
   const governance = getAutomationRunGovernance(run);
   const hasConversation =
     !!run.conversation_id && governance?.transcriptLink !== false;
-  const hasBashCommand = !!run.bash_command_id;
+  // A job run keeps its output in the automation service and needs no
+  // conversation. A legacy run reads its output from the agent-server bash
+  // command, so it has logs only when the command id was recorded.
+  const isJobRun = run.execution_mode === "job";
+  const logsSource: RunLogsSource | null = isJobRun
+    ? { kind: "job", runId: run.id }
+    : run.bash_command_id
+      ? {
+          kind: "conversation",
+          conversationId: run.conversation_id,
+          sandboxId: run.sandbox_id ?? null,
+          bashCommandId: run.bash_command_id,
+        }
+      : null;
+  const hasLogs = logsSource !== null;
   // Only surface "Conversation not created" when the run has reached a
   // terminal status without a conversation — i.e. the conversation truly
   // will not be created (e.g. sandbox provisioning failed). While
@@ -84,9 +98,10 @@ export function ActivityLogItem({ run, automation }: ActivityLogItemProps) {
     run.status === AutomationRunStatus.CANCELLED ||
     run.status === AutomationRunStatus.SKIPPED;
   // Script runs never have a conversation; the runs section says so once
-  // instead of on every row.
+  // instead of on every row. A job run also has no conversation by design,
+  // so it shows its logs button instead of the label.
   const showNoConversationLabel =
-    !hasConversation && !hasBashCommand && isTerminal && !governance;
+    !hasConversation && !hasLogs && isTerminal && !governance;
   const showPhase = shouldShowRunPhase(run.status);
   const [logsOpen, setLogsOpen] = useState(false);
   // The backend leaves started_at unset (epoch/zero) while a run is Pending
@@ -116,7 +131,7 @@ export function ActivityLogItem({ run, automation }: ActivityLogItemProps) {
     setLogsOpen(true);
   };
 
-  const logsButton = hasBashCommand ? (
+  const logsButton = hasLogs ? (
     <button
       type="button"
       onClick={handleLogsClick}
@@ -214,11 +229,9 @@ export function ActivityLogItem({ run, automation }: ActivityLogItemProps) {
         </div>
       )}
 
-      {hasBashCommand && (
+      {logsSource && (
         <RunLogsModal
-          conversationId={run.conversation_id}
-          sandboxId={run.sandbox_id ?? null}
-          bashCommandId={run.bash_command_id}
+          source={logsSource}
           isOpen={logsOpen}
           onClose={() => setLogsOpen(false)}
           run={run}
