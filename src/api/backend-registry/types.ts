@@ -7,6 +7,12 @@ export interface Backend {
   host: string;
   apiKey: string;
   kind: BackendKind;
+  /**
+   * Deployment role from the discovery document. `ingress` marks the
+   * control-plane server: it serves settings and discovery but does not run
+   * conversations, so it is never a chat backend.
+   */
+  role?: string;
   authMode?: BackendAuthMode;
   /** Changes whenever connection credentials change, invalidating keyed data. */
   connectionRevision?: number;

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsService from "#/api/settings-service/settings-service.api";
@@ -82,6 +82,7 @@ describe("RuntimeSettingsScreen", () => {
     __resetActiveStoreForTests();
     mockUseConversationWorkspace.mockReturnValue({
       dockerSelectable: true,
+      governed: false,
       serverInfoLoading: false,
     });
   });
@@ -99,9 +100,7 @@ describe("RuntimeSettingsScreen", () => {
 
     await renderRuntimeOptions({ default_runtime: "local" });
 
-    expect(
-      screen.getByTestId("backends-settings-section"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("backends-settings-section")).toBeInTheDocument();
   });
 
   it("hides the backends configuration on a cloud backend", async () => {
@@ -142,6 +141,77 @@ describe("RuntimeSettingsScreen", () => {
     ],
   ])("shows only the %s runtime's options", async (_, settings, expected) => {
     expect(await renderRuntimeOptions(settings)).toEqual(expected);
+  });
+
+  describe("on a control-plane backend", () => {
+    beforeEach(() => {
+      mockUseConversationWorkspace.mockReturnValue({
+        dockerSelectable: false,
+        executionDisabled: true,
+        governed: false,
+        serverInfoLoading: false,
+      });
+    });
+
+    it("explains that the backend does not run conversations", async () => {
+      setRegisteredBackends([localBackend]);
+      setActiveSelection({ backendId: localBackend.id });
+      vi.spyOn(SettingsService, "getSettings").mockResolvedValue({
+        ...MOCK_DEFAULT_USER_SETTINGS,
+        conversation_settings: { default_runtime: "local" },
+      });
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+
+      render(<RuntimeSettingsScreen />, {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={queryClient}>
+            <ActiveBackendProvider>{children}</ActiveBackendProvider>
+          </QueryClientProvider>
+        ),
+      });
+
+      expect(
+        await screen.findByTestId("runtime-execution-disabled"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("sdk-settings-default_runtime"),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId("backends-settings-section"),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe("on a governed backend", () => {
+    beforeEach(() => {
+      mockUseConversationWorkspace.mockReturnValue({
+        dockerSelectable: false,
+        governed: true,
+        serverInfoLoading: false,
+      });
+    });
+
+    it("shows a disabled OpenShell runtime and hides the other choices", async () => {
+      await renderRuntimeOptions({ default_runtime: "local" });
+
+      const runtime = screen.getByTestId("sdk-settings-default_runtime");
+      expect(runtime).toBeDisabled();
+      expect(runtime).toHaveValue("SETTINGS$RUNTIME_GOVERNED_OPENSHELL");
+      expect(
+        screen.getByText("SETTINGS$RUNTIME_GOVERNED_DESCRIPTION"),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByTestId("runtime-docker-unavailable"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("keeps the runtime out of the save payload", async () => {
+      await renderRuntimeOptions({ default_runtime: "local" });
+
+      expect(screen.getByTestId("save-button")).toBeDisabled();
+    });
   });
 
   describe("on a server that cannot run Docker", () => {

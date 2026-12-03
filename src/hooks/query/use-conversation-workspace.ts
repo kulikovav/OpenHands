@@ -3,6 +3,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { useQuery, UseQueryResult } from "@tanstack/react-query";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import {
+  isConversationExecutionDisabled,
   isGovernedConversationRuntime,
   type AgentServerInfo,
 } from "#/api/agent-server-compatibility";
@@ -44,6 +45,15 @@ export function useConversationWorkspace() {
   const isLocal = backend.kind === "local";
   const isolated = isLocal && usesIsolatedWorkspace(query.data);
   const governed = isLocal && isGovernedConversationRuntime(query.data);
+  // The probe is authoritative once it answers. The role is only the
+  // pre-probe hint: a single-server deployment can carry a discovery
+  // "ingress" label while it still executes, and a rollback clears the
+  // capability before the discovery document changes.
+  const executionDisabled =
+    isLocal &&
+    (query.data
+      ? isConversationExecutionDisabled(query.data)
+      : backend.role === "ingress");
   // While the probe is pending (data undefined) or failed (data null), the
   // backend's runtime is unknown. Host workspaces stay gated for that window:
   // a governed backend would refuse a host-local start with a 422, so the
@@ -61,6 +71,7 @@ export function useConversationWorkspace() {
   return {
     isolated,
     governed,
+    executionDisabled,
     dockerSelectable: isLocal && supportsDockerConversations(query.data),
     serverInfoLoading: query.isLoading,
     hostWorkspacesUnverified,

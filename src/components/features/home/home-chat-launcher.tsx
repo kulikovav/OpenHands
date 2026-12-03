@@ -43,6 +43,7 @@ import {
   writeStoredLocalWorkspaceMode,
 } from "#/utils/workspace-mode";
 import { useSettings } from "#/hooks/query/use-settings";
+import { getConfiguredDefaultChatBackend } from "#/api/backend-registry/active-store";
 import { WorkspaceModeSelector } from "#/components/features/chat/workspace-mode-selector";
 import type { PluginSpec } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { markAutomationSetupHandoff } from "#/api/automation-setup-handoff-store";
@@ -148,10 +149,19 @@ export function HomeChatLauncher() {
   const {
     isolated,
     governed,
+    executionDisabled,
     dockerSelectable,
     serverInfoLoading,
     unsupportedMessage: runtimeWorkspaceMessage,
   } = useConversationWorkspace();
+  // A control-plane backend (the ingress) cannot start a conversation. The
+  // root redirect follows a configured chat backend; with none, the composer
+  // asks for one instead of letting a start fail with a server error. A stale
+  // default that names this backend counts as none.
+  const configuredChatBackend = getConfiguredDefaultChatBackend();
+  const chatBackendRequired =
+    executionDisabled &&
+    (!configuredChatBackend || configuredChatBackend.id === backend.id);
   // A governed sandbox owns its workspace, so a host folder attached before
   // the probe answered is not usable: the server refuses the host path (R15),
   // and the launcher offers no worktree mode there. Mirrors `isolated`.
@@ -518,7 +528,9 @@ export function HomeChatLauncher() {
           <CustomChatInput
             onSubmit={handleSubmitWithModelGuard}
             onFilesPaste={handleUpload}
-            disabled={isCreating || llmBlocked || !!activeLaunch}
+            disabled={
+              isCreating || llmBlocked || !!activeLaunch || executionDisabled
+            }
             placeholder={
               isAutomateMode
                 ? t(I18nKey.HOME$AUTOMATE_PROMPT_PLACEHOLDER)
@@ -526,6 +538,23 @@ export function HomeChatLauncher() {
             }
           />
         </div>
+
+        {chatBackendRequired && (
+          <p
+            role="status"
+            data-testid="home-chat-backend-required"
+            className="text-xs text-text-secondary"
+          >
+            {t(I18nKey.HOME$CHAT_BACKEND_REQUIRED)}{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => navigate("/settings/runtime")}
+            >
+              {t(I18nKey.SETTINGS$TITLE)}
+            </button>
+          </p>
+        )}
 
         {!activeLaunch && isolated && (
           <p role="status" className="text-xs text-text-secondary">

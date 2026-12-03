@@ -73,7 +73,30 @@ function pickFallbackBackend(backends: Backend[]): Backend {
 function pickConfiguredDefaultBackend(backends: Backend[]): Backend | null {
   const defaultBackendId = readStoredDefaultBackendId();
   if (!defaultBackendId) return null;
-  return backends.find((backend) => backend.id === defaultBackendId) ?? null;
+  const backend = backends.find((b) => b.id === defaultBackendId);
+  if (!backend) return null;
+  // The ingress is never a chat default while a chat backend exists. When it
+  // is the only backend, a discovery document may still label a single-server
+  // deployment "ingress" even though that server executes, so keep it usable.
+  if (
+    backend.role === "ingress" &&
+    backends.some((candidate) => candidate.role !== "ingress")
+  ) {
+    return null;
+  }
+  return backend;
+}
+
+/**
+ * The backend a new chat starts on, when the operator configured one.
+ *
+ * The ingress is the control plane: it serves settings, discovery and the
+ * automation API but does not run conversations, so it is never eligible.
+ * `null` means no chat backend is configured; a caller must ask the user to
+ * choose one instead of falling back to the ingress.
+ */
+export function getConfiguredDefaultChatBackend(): Backend | null {
+  return pickConfiguredDefaultBackend(snapshot.backends);
 }
 
 function computeSnapshot(

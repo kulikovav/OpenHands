@@ -130,7 +130,7 @@ describe("BackendsSettingsSection", () => {
       await screen.findByText("SETTINGS$BACKENDS_DEFAULT_HINT"),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText("SETTINGS$BACKENDS_DEFAULT_UNSET_HINT"),
+      screen.queryByText("SETTINGS$BACKENDS_DEFAULT_REQUIRED_HINT"),
     ).not.toBeInTheDocument();
   });
 
@@ -155,5 +155,41 @@ describe("BackendsSettingsSection", () => {
     expect(
       screen.getByText("SETTINGS$BACKENDS_DEFAULT_HINT"),
     ).toBeInTheDocument();
+  });
+
+  it("does not offer the ingress as a default chat backend", async () => {
+    const ingress: Backend = { ...manualBackend, role: "ingress" };
+    registerBackends([ingress]);
+    const user = userEvent.setup();
+
+    renderSection();
+    await screen.findByText("backend-1");
+
+    await user.click(screen.getByTestId("default-backend-input"));
+    const options = await screen.findAllByRole("option");
+
+    expect(options.map((option) => option.textContent)).not.toContain(
+      ingress.name,
+    );
+    expect(
+      screen.getByText("SETTINGS$BACKENDS_DEFAULT_REQUIRED_HINT"),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the only backend selectable when discovery labels it ingress", async () => {
+    mockUseDiscoveredBackends.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+    });
+    const ingress: Backend = { ...manualBackend, role: "ingress" };
+    registerBackends([ingress]);
+    const user = userEvent.setup();
+
+    renderSection();
+    await user.click(screen.getByTestId("default-backend-input"));
+    const options = await screen.findAllByRole("option");
+
+    expect(options.map((option) => option.textContent)).toContain(ingress.name);
   });
 });

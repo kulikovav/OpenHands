@@ -6,7 +6,9 @@ import { I18nKey } from "#/i18n/declaration";
 import type { AgentServerInfo } from "#/api/agent-server-compatibility";
 import {
   clearCachedAgentServerInfo,
+  CONVERSATION_EXECUTION_DISABLED_CAPABILITY,
   GOVERNED_CONVERSATION_RUNTIME_CAPABILITY,
+  isConversationExecutionDisabled,
   isGovernedConversationRuntime,
 } from "#/api/agent-server-compatibility";
 import {
@@ -48,11 +50,14 @@ const ungovernedLocalHost: AgentServerInfo = {
   available_conversation_runtimes: [],
 };
 
+const controlPlaneHost: AgentServerInfo = {
+  ...ungovernedLocalHost,
+  capabilities: [CONVERSATION_EXECUTION_DISABLED_CAPABILITY],
+};
+
 const serverInfoHandler = (info: AgentServerInfo | null) =>
   http.get("*/server_info", () =>
-    info === null
-      ? HttpResponse.error()
-      : HttpResponse.json(info),
+    info === null ? HttpResponse.error() : HttpResponse.json(info),
   );
 
 const localBackend: Backend = {
@@ -166,6 +171,18 @@ describe("conversation workspace gating", () => {
     it("does not infer governance from an unanswered probe", () => {
       expect(isGovernedConversationRuntime(null)).toBe(false);
       expect(isGovernedConversationRuntime(undefined)).toBe(false);
+    });
+  });
+
+  describe("conversation execution capability", () => {
+    it("reads execution-disabled from the advertised capability", () => {
+      expect(isConversationExecutionDisabled(controlPlaneHost)).toBe(true);
+    });
+
+    it("keeps an ordinary or unanswered server executable", () => {
+      expect(isConversationExecutionDisabled(ungovernedLocalHost)).toBe(false);
+      expect(isConversationExecutionDisabled(null)).toBe(false);
+      expect(isConversationExecutionDisabled(undefined)).toBe(false);
     });
   });
 });

@@ -46,14 +46,21 @@ export function BackendsSettingsSection() {
     seedDiscoveryBackendsIntoRegistry(discovery.data);
   }, [discovery.data]);
 
+  // The ingress serves settings and discovery only, so it never appears in
+  // the chat backend list while the deployment has another backend. A
+  // single-server deployment can carry the ingress role from discovery, so
+  // its only backend stays selectable.
+  const chatBackends = backends.filter((backend) => backend.role !== "ingress");
+  const selectableBackends = chatBackends.length > 0 ? chatBackends : backends;
+
   // A default that is no longer registered reads as no default, so the
   // selector never holds a key its option list does not offer.
-  const selectedDefaultId = backends.some(
+  const selectedDefaultId = selectableBackends.some(
     (backend) => backend.id === defaultBackendId,
   )
     ? defaultBackendId
     : null;
-  const selectedDefault = backends.find(
+  const selectedDefault = selectableBackends.find(
     (backend) => backend.id === selectedDefaultId,
   );
 
@@ -62,7 +69,7 @@ export function BackendsSettingsSection() {
       key: NO_DEFAULT_BACKEND_KEY,
       label: t(I18nKey.SETTINGS$BACKENDS_DEFAULT_NONE),
     },
-    ...backends.map((backend) => ({
+    ...selectableBackends.map((backend) => ({
       key: backend.id,
       label: backend.name,
     })),
@@ -134,7 +141,7 @@ export function BackendsSettingsSection() {
           label={t(I18nKey.SETTINGS$BACKENDS_DEFAULT_LABEL)}
           items={defaultItems}
           selectedKey={selectedDefaultId ?? NO_DEFAULT_BACKEND_KEY}
-          isDisabled={backends.length === 0}
+          isDisabled={selectableBackends.length === 0}
           onSelectionChange={handleDefaultChange}
         />
         <p className="text-xs text-tertiary-light">
@@ -142,7 +149,7 @@ export function BackendsSettingsSection() {
             ? t(I18nKey.SETTINGS$BACKENDS_DEFAULT_HINT, {
                 name: selectedDefault.name,
               })
-            : t(I18nKey.SETTINGS$BACKENDS_DEFAULT_UNSET_HINT)}
+            : t(I18nKey.SETTINGS$BACKENDS_DEFAULT_REQUIRED_HINT)}
         </p>
       </div>
 

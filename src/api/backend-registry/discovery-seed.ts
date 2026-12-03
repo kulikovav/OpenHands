@@ -27,39 +27,59 @@ function normalizeHost(url: string): string {
  * manual entry for the slots, the run server, or the governed backend. A
  * backend already registered at the same address keeps its record and its
  * name: `default-local` is the ingress, and a user who edited an entry keeps
- * the edit. The document shares one session key across every unit, so a seeded
- * entry takes its key from the same source the discovery fetch authenticated
- * with, never from the baked key alone.
+ * the edit. Its deployment role still comes from the document, which marks
+ * the ingress as the control plane even when it was seeded before the first
+ * discovery read. The document shares one session key across every unit, so a
+ * seeded entry takes its key from the same source the discovery fetch
+ * authenticated with, never from the baked key alone.
  */
 export function seedDiscoveryBackends(
   entries: readonly DiscoveryBackend[],
   backends: readonly Backend[],
 ): Backend[] {
   const sessionApiKey = getDiscoverySessionApiKey() ?? "";
-  const knownHosts = new Set(
-    backends.map((backend) => normalizeHost(backend.host)),
-  );
-  const knownIds = new Set(backends.map((backend) => backend.id));
+  const known = [...backends];
   const additions: Backend[] = [];
+  const roles = new Map<string, string>();
+
+  const recordRole = (backend: Backend, role: string | null | undefined) => {
+    if (role && backend.role !== role) roles.set(backend.id, role);
+  };
 
   for (const entry of entries) {
     const host = normalizeHost(entry.url);
+    if (!host || !entry.name) continue;
     const id = discoveryBackendId(entry.name);
-    if (!host || !entry.name || knownHosts.has(host) || knownIds.has(id)) {
+    const knownById = known.find((backend) => backend.id === id);
+    if (knownById) {
+      recordRole(knownById, entry.role);
       continue;
     }
-    knownHosts.add(host);
-    knownIds.add(id);
-    additions.push({
+    const knownByHost = known.find(
+      (backend) => normalizeHost(backend.host) === host,
+    );
+    if (knownByHost) {
+      recordRole(knownByHost, entry.role);
+      continue;
+    }
+    const addition: Backend = {
       id,
       name: entry.name,
       host,
       apiKey: sessionApiKey,
       kind: "local",
-    });
+      role: entry.role,
+    };
+    known.push(addition);
+    additions.push(addition);
   }
 
-  return additions.length > 0 ? [...backends, ...additions] : [...backends];
+  // Apply a recorded role to both a registered record and an addition: a
+  // second document entry can share a host with the first.
+  return [...backends, ...additions].map((backend) => {
+    const role = roles.get(backend.id);
+    return role ? { ...backend, role } : backend;
+  });
 }
 
 /** Write the seed into the registry. A second call with the same document adds nothing. */
@@ -68,5 +88,8 @@ export function seedDiscoveryBackendsIntoRegistry(
 ): void {
   const current = getRegisteredBackends();
   const next = seedDiscoveryBackends(entries, current);
-  if (next.length !== current.length) setRegisteredBackends(next);
+  const changed =
+    next.length !== current.length ||
+    next.some((backend, index) => backend !== current[index]);
+  if (changed) setRegisteredBackends(next);
 }
