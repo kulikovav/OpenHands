@@ -117,6 +117,11 @@ export interface SetupBundle {
   version: string;
   /** The command the service runs inside the extracted tarball. */
   entrypoint: string;
+  /**
+   * Whether a governed target may run this bundle as a one-shot job. An absent
+   * declaration is not proof, so the upload stays a custom tarball.
+   */
+  job_compatible?: boolean;
   /** Script run once before the entrypoint. Absent when nothing to install. */
   setupScript?: string;
   /** Seconds a run may take, when the service default is not enough. */

@@ -1555,11 +1555,17 @@ class AutomationService {
   static async uploadAutomationTarball(
     name: string,
     archive: Uint8Array,
+    /**
+     * Whether the archive is a reviewed catalog bundle a governed target may
+     * run as a one-shot job. A custom tarball leaves it false.
+     */
+    jobCompatible = false,
   ): Promise<string> {
     const active = getActiveBackend().backend;
     const path =
       `${AUTOMATION_BASE_PATH}${automationUploadEndpoint()}` +
-      `?name=${encodeURIComponent(name)}`;
+      `?name=${encodeURIComponent(name)}` +
+      (jobCompatible ? "&job_compatible=true" : "");
     const headers = { "Content-Type": "application/gzip" };
 
     let upload: Record<string, unknown>;

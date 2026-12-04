@@ -38,6 +38,7 @@ const ENTRY: SetupEntry = createSetupEntry({
     bundle: {
       version: "1.0.0",
       entrypoint: "python3 main.py",
+      job_compatible: true,
       files: { "main.py": "skills/widget-monitor/scripts/main.py" },
       config: { repos: ["{{form.repository}}"] },
     },
@@ -108,6 +109,77 @@ describe("useSetupAction for a bundle entry", () => {
     // Assert — the archive carries the answers, so a different answer is a
     // different archive.
     expect(AutomationService.uploadAutomationTarball).toHaveBeenCalledTimes(2);
+  });
+
+  it("declares the manifest's job compatibility on the upload", async () => {
+    // Arrange
+    vi.mocked(AutomationService.createAutomationDraft).mockResolvedValue({
+      id: "automation-1",
+    });
+    const { result } = renderHook(() => useSetupAction());
+
+    // Act
+    await result.current(ENTRY, VALUES, PAYLOAD);
+
+    // Assert — a governed target may route this bundle to a job.
+    expect(AutomationService.uploadAutomationTarball).toHaveBeenCalledWith(
+      ENTRY.id,
+      expect.any(Uint8Array),
+      true,
+    );
+  });
+});
+
+describe("useSetupAction for an upload action", () => {
+  const UPLOAD_ENTRY: SetupEntry = createSetupEntry({
+    setup: createSetup({
+      prompt: undefined,
+      actions: {
+        upload: {
+          label: "Upload tarball",
+          help: "Upload an archive.",
+          features: ["customTarball"],
+          args: {
+            tarball: {
+              type: "tarball-upload",
+              label: "Tarball",
+              help: "Archive to upload.",
+              required: true,
+            },
+            entrypoint: {
+              type: "text",
+              label: "Entrypoint",
+              help: "Command to run.",
+              required: true,
+            },
+          },
+          tarballPath: "{{form.tarball}}",
+          entrypoint: "{{form.entrypoint}}",
+        },
+      },
+    }),
+  });
+
+  it("keeps a custom tarball off the job path", async () => {
+    // Arrange
+    vi.mocked(AutomationService.createAutomationDraft).mockResolvedValue({
+      id: "automation-1",
+    });
+    const { result } = renderHook(() => useSetupAction());
+    const values = {
+      tarball: new File([new Uint8Array([1, 2, 3])], "custom.tar.gz"),
+      entrypoint: "python3 main.py",
+    };
+
+    // Act
+    await result.current(UPLOAD_ENTRY, values, PAYLOAD, null, "upload");
+
+    // Assert — only a reviewed catalog bundle may declare job compatibility.
+    expect(AutomationService.uploadAutomationTarball).toHaveBeenCalledWith(
+      UPLOAD_ENTRY.id,
+      expect.any(Uint8Array),
+      false,
+    );
   });
 });
 

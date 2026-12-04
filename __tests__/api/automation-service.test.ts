@@ -523,6 +523,44 @@ describe("AutomationService", () => {
     });
   });
 
+  describe("uploadAutomationTarball", () => {
+    beforeEach(() => {
+      mockPost.mockResolvedValue({
+        data: { tarball_path: "oh-internal://uploads/abc" },
+      });
+    });
+
+    it("declares a job-compatible archive on the upload query", async () => {
+      // Act
+      const result = await AutomationService.uploadAutomationTarball(
+        "github-pr-reviewer",
+        new Uint8Array([1, 2, 3]),
+        true,
+      );
+
+      // Assert — the service records the field on the stored upload.
+      const [path, , config] = mockPost.mock.calls[0];
+      expect(path).toContain("job_compatible=true");
+      expect(config).toEqual({
+        headers: { "Content-Type": "application/gzip" },
+      });
+      expect(result).toBe("oh-internal://uploads/abc");
+    });
+
+    it("leaves the flag off a custom tarball upload", async () => {
+      // Act
+      await AutomationService.uploadAutomationTarball(
+        "custom",
+        new Uint8Array([1, 2, 3]),
+      );
+
+      // Assert
+      const [path] = mockPost.mock.calls[0];
+      expect(path).toContain("?name=custom");
+      expect(path).not.toContain("job_compatible");
+    });
+  });
+
   // When the active backend is cloud the local axios instance must be
   // bypassed entirely; calls must route through `callCloudProxy`, which
   // sends them directly to the cloud host from the browser (the automation
