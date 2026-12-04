@@ -121,12 +121,16 @@ export function useSetupAction() {
         const key = uploadCacheKey(entry, values, selectedAction);
         let tarballPath = uploadedRef.current?.path ?? null;
         if (uploadedRef.current?.key !== key || tarballPath === null) {
-          const archive = isBundleEntry(entry)
+          const isBundle = isBundleEntry(entry);
+          const archive = isBundle
             ? await packBundle(entry, values)
             : await uploadedTarballBytes(values);
           tarballPath = await AutomationService.uploadAutomationTarball(
             entry.id,
             archive,
+            // Only a reviewed catalog bundle may declare itself job-capable.
+            // A custom tarball keeps the service default and stays false.
+            isBundle && entry.setup.bundle?.job_compatible === true,
           );
           uploadedRef.current = { key, path: tarballPath };
         }
