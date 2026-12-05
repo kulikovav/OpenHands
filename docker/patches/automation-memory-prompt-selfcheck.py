@@ -3,6 +3,8 @@
 Reads the *installed* governed backend and the installed agent-memory skill.
 It composes a run prompt, inspects the conversation start payload, and checks
 that the token minted from its tags carries this automation's and run's ids.
+The target pins no agent profile, so the start must use the target's active
+profile from its shared library.
 
 A PyPI install has no governed backend (governed dispatch exists only in the
 deployment's fork), so the check reports that and exits: there is no governed
@@ -34,6 +36,7 @@ SDK_FLOOR = (
 AUTOMATION_ID = "11111111-1111-1111-1111-111111111111"
 RUN_ID = "22222222-2222-2222-2222-222222222222"
 CONVERSATION_ID = "33333333-3333-3333-3333-333333333333"
+PROFILE_ID = "44444444-4444-4444-4444-444444444444"
 TARGET_URL = "https://governed.invalid"
 TOKEN_SECRET = "self-check-secret"
 
@@ -67,6 +70,13 @@ class RecordingClient:
     async def get(self, url, params=None, headers=None, timeout=None):
         if url.endswith("/api/settings/secrets"):
             return StubResponse({"secrets": []})
+        if url.endswith("/api/agent-profiles"):
+            return StubResponse(
+                {
+                    "profiles": [{"id": PROFILE_ID, "name": "default"}],
+                    "active_agent_profile_id": PROFILE_ID,
+                }
+            )
         return StubResponse({"capabilities": []})
 
     async def post(self, url, json=None, headers=None):
@@ -142,6 +152,8 @@ def check_start_payload(module, models, tags) -> tuple[dict, str]:
     payload = client.started or {}
     if payload.get("conversation_id") != CONVERSATION_ID:
         fail("the start payload lost the run's conversation identity")
+    if payload.get("agent_profile_id") != PROFILE_ID:
+        fail("the start payload did not use the target's active agent profile")
     recorded = payload.get("tags") or {}
     if recorded.get(automation_id_tag) != AUTOMATION_ID:
         fail(f"the start tags are missing {automation_id_tag}")
