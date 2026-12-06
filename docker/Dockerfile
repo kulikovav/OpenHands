@@ -263,9 +263,9 @@ RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
 # cannot drop delivery and proof together.
 # --fuzz=0 makes a version bump fail the build when the patched context
 # changed, so the fixes cannot be dropped silently.
-COPY docker/patches/automation-1.36.0-dispatch-retry.patch /tmp/bleenk-patches/automation-dispatch-retry.patch
-COPY docker/patches/automation-1.36.0-interrupt-on-sigterm.patch /tmp/bleenk-patches/automation-interrupt-on-sigterm.patch
-COPY docker/patches/agent-server-1.64.1-token-case-insensitive.patch /tmp/bleenk-patches/agent-server-token-case-insensitive.patch
+COPY docker/patches/automation-1.39.0-dispatch-retry.patch /tmp/bleenk-patches/automation-dispatch-retry.patch
+COPY docker/patches/automation-1.39.0-interrupt-on-sigterm.patch /tmp/bleenk-patches/automation-interrupt-on-sigterm.patch
+COPY docker/patches/agent-server-1.66.0-token-case-insensitive.patch /tmp/bleenk-patches/agent-server-token-case-insensitive.patch
 COPY docker/patches/automation-dispatch-retry-selfcheck.py /tmp/bleenk-patches/automation-dispatch-retry-selfcheck.py
 COPY docker/patches/automation-sigterm-selfcheck.py /tmp/bleenk-patches/automation-sigterm-selfcheck.py
 COPY docker/patches/agent-server-token-case-selfcheck.py /tmp/bleenk-patches/agent-server-token-case-selfcheck.py

@@ -1508,12 +1508,10 @@ class AgentServerConversationService {
       sort_order: ConversationSortOrder.UPDATED_AT_DESC,
     });
 
-    return toConversationPage(requireConversationSearchPage(data)).items.map(
-      (conversation) => ({
-        ...conversation,
-        source_backend_url: conversationUrl,
-      }),
-    );
+    return readConversationSearchPage(data).items.map((conversation) => ({
+      ...conversation,
+      source_backend_url: conversationUrl,
+    }));
   }
 
   static createConversationDeletionScope(): ConversationDeletionScope {

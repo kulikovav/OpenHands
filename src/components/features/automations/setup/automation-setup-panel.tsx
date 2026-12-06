@@ -5,7 +5,6 @@ import type {
   AutomationEventOption,
   AutomationDraftApiResponse,
   AutomationTarget,
-  DeploymentCapabilities,
   SetupRequestBody,
 } from "#/manifests/types";
 import {
@@ -446,28 +445,6 @@ function shouldCharacterStreamField(
 
 function streamingHighlightClassName(isStreaming: boolean) {
   return isStreaming ? streamingFieldHighlightClassName : undefined;
-}
-
-/**
- * The event types the service offers for a source. A service without
- * `eventTypesBySource` lists GitHub's only, in `eventTypes`.
- */
-function eventTypeOptionsForSource(
-  capabilities: DeploymentCapabilities | undefined,
-  eventSource: string,
-): string[] {
-  if (capabilities?.eventTypesBySource) {
-    return capabilities.eventTypesBySource[eventSource] ?? [];
-  }
-  return eventSource === DEFAULT_EVENT_SOURCE
-    ? (capabilities?.eventTypes ?? [])
-    : [];
-}
-
-function eventTypeMatches(pattern: string, eventKey: string): boolean {
-  return pattern.endsWith(".*")
-    ? eventKey.startsWith(pattern.slice(0, -1))
-    : pattern === eventKey;
 }
 
 interface AutomationSetupAvailability {

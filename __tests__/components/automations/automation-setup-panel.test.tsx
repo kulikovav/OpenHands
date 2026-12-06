@@ -24,7 +24,6 @@ import {
   AGENT_FIELD_STREAM_SETTLE_DELAY_MS,
   AutomationSetupPanel,
 } from "#/components/features/automations/setup/automation-setup-panel";
-import { I18nKey } from "#/i18n/declaration";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import { experimentalFeaturesService } from "#/api/experimental-features-service/experimental-features-service.api";
 import { useEffect, useLayoutEffect, useState } from "react";
