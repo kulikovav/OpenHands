@@ -20,9 +20,10 @@ export interface UseGitProviderConnectionsResult {
 
 /**
  * The git provider connections of the active local backend, derived from its
- * secrets store. On a cloud backend the instance's own Settings → Integrations
- * page owns the connections, so this hook stays idle there. No stale time:
- * the secrets the store holds change outside this page too.
+ * token secrets and its `misc_settings.git_providers` instance URLs. On a cloud
+ * backend the instance's own Settings → Integrations page owns the
+ * connections, so this hook stays idle there. No stale time: the secrets and
+ * the setting change outside this page too.
  */
 export function useGitProviderConnections(): UseGitProviderConnectionsResult {
   const { backend, orgId } = useActiveBackend();
@@ -47,26 +48,31 @@ export function useGitProviderConnections(): UseGitProviderConnectionsResult {
 
 /**
  * The host each git provider is served on, merging what a cloud instance
- * reports natively (`provider_tokens_set`) with the local Integrations page's
- * host records. Consumers match a repository URL against it to name the
- * repository's provider.
+ * reports natively (`provider_tokens_set`) with the local agent-server's
+ * `misc_settings.git_providers` setting. Consumers match a repository URL
+ * against it to name the repository's provider.
  */
 export function useGitProviderHosts(): {
   hosts: Partial<Record<Provider, string | null>>;
 } {
   const { data: settings } = useSettings();
   const isLocal = useActiveBackend().backend.kind === "local";
-  const { connections } = useGitProviderConnections();
 
   return useMemo(() => {
     const hosts: Partial<Record<Provider, string | null>> = {
       ...settings?.provider_tokens_set,
     };
     if (isLocal) {
-      for (const connection of connections) {
-        if (connection.host) hosts[connection.provider] = connection.host;
+      for (const [provider, url] of Object.entries(
+        settings?.git_provider_instances ?? {},
+      )) {
+        if (url) hosts[provider as Provider] = url;
       }
     }
     return { hosts };
-  }, [settings?.provider_tokens_set, isLocal, connections]);
+  }, [
+    settings?.provider_tokens_set,
+    settings?.git_provider_instances,
+    isLocal,
+  ]);
 }

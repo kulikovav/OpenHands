@@ -5,7 +5,12 @@ import type {
   MCPServerPatch,
 } from "@openhands/typescript-client";
 import { DEFAULT_SETTINGS } from "#/services/settings";
-import { Settings, SettingsSchema, SettingsValue } from "#/types/settings";
+import {
+  Provider,
+  Settings,
+  SettingsSchema,
+  SettingsValue,
+} from "#/types/settings";
 import {
   applyMcpServerPatch,
   getSdkMcpServerMap,
@@ -60,6 +65,22 @@ export type AppPreferences = Partial<Pick<Settings, AppPreferenceField>>;
  */
 export interface MiscSettings {
   app_preferences?: AppPreferences;
+  /**
+   * One canonical instance URL per self-managed provider. A value is a
+   * non-secret setting the agent server reads to name the instance to the
+   * agent. An absent (or null) key means the provider's hosted service.
+   */
+  git_providers?: Partial<Record<Provider, string | null>>;
+}
+
+/**
+ * A `misc_settings_diff` body. A `null` inside `git_providers` removes that
+ * provider entry; a top-level `null` removes the whole category.
+ */
+export interface MiscSettingsDiff {
+  app_preferences?: AppPreferences;
+  git_providers?: Partial<Record<Provider, string | null>> | null;
+  [key: string]: unknown;
 }
 
 /**
@@ -92,7 +113,7 @@ export interface SettingsApiResponse {
 export interface SettingsUpdateRequest {
   agent_settings_diff?: Record<string, SettingsValue>;
   conversation_settings_diff?: Record<string, SettingsValue>;
-  misc_settings_diff?: MiscSettings;
+  misc_settings_diff?: MiscSettingsDiff;
   // Permit additional keys so this stays assignable to the underlying
   // typescript-client SDK type, which uses `[key: string]: unknown` for
   // forward compatibility.
@@ -504,6 +525,11 @@ const transformApiResponse = (
     }
   }
 
+  const providerInstances = response.misc_settings?.git_providers;
+  if (providerInstances) {
+    partial.git_provider_instances = providerInstances;
+  }
+
   return partial;
 };
 
@@ -590,6 +616,39 @@ class SettingsService {
         exposeSecrets,
       }),
     ) as Promise<SettingsApiResponse>;
+  }
+
+  /**
+   * Read the frontend-owned `misc_settings` block for a local backend.
+   *
+   * This bypasses the redacted settings cache on purpose: a write computes its
+   * diff from the stored block, so it must see the current value rather than a
+   * snapshot another page wrote earlier.
+   */
+  static async getMiscSettings(): Promise<MiscSettings> {
+    if (getActiveBackend().backend.kind !== "local") {
+      return {};
+    }
+    const response = await this.fetchSettingsFromApi();
+    return response.misc_settings ?? {};
+  }
+
+  /**
+   * Deep-merge a `misc_settings_diff` into the local agent-server settings.
+   * A `null` inside a nested map removes that entry; a top-level `null`
+   * removes the whole category (see the SDK's `_deep_merge`).
+   */
+  static async saveMiscSettings(diff: MiscSettingsDiff): Promise<boolean> {
+    if (getActiveBackend().backend.kind !== "local") {
+      return false;
+    }
+    await withRetry(() =>
+      new SettingsClient(getAgentServerClientOptions()).updateSettings({
+        misc_settings_diff: diff,
+      }),
+    );
+    clearCache();
+    return true;
   }
 
   /**

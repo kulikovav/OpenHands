@@ -3,7 +3,7 @@ import type { Provider } from "#/types/settings";
 /**
  * The git providers the Settings → Integrations page manages, adapted from the
  * OpenHands Enterprise git settings page: each provider carries a token secret
- * and a host record in the agent-server secrets store.
+ * and an instance URL.
  *
  * The token names follow the environment-variable convention; the SDK fetches
  * provider tokens by the provider-name spelling (`gitlab_token`), and the
@@ -11,36 +11,35 @@ import type { Provider } from "#/types/settings";
  * makes that fetch find `GITLAB_TOKEN` too. A name in neither all-case
  * spelling stays invisible to the fetch, so the store must not keep one.
  *
- * The host record names the address the provider serves repositories on, so
- * the automation setup can address a connection's repositories and name a
- * repository's provider from a matching URL; the value is not a credential
- * and the SDK clone never reads it. Hosted GitHub repositories are addressed
- * by owner/name and clone without it, and hosted GitLab repositories still
- * need the record to be listed; a repository on a self-managed instance
- * cannot be cloned without it, because the SDK auto-detects providers only
- * on the hosted hosts (github.com, gitlab.com, bitbucket.org, dev.azure.com).
+ * The instance URL is not a secret. It lives in the agent-server's
+ * `misc_settings.git_providers` set by the Integrations page, so the agent
+ * server can name the provider's host in the conversation context and the
+ * SDK's secret masking never hides repository links. The legacy host secret
+ * (`GITHUB_HOST` / `GITLAB_HOST`) is only a migration source: the agent server
+ * moves it into the setting at startup and deletes it.
  *
  * Bitbucket, Bitbucket Data Center and Azure DevOps stay out of the page on
  * this deployment's request. The SDK accepts them as clone providers; their
  * hosted-service URLs still auto-detect, while a URL on any other instance
- * gets no provider without a matching host record.
+ * gets no provider without a matching instance setting.
  */
 export interface GitProviderIntegration {
   provider: Provider;
   tokenSecretName: string;
-  hostRecordName: string;
+  /** The pre-setting secret the agent server migrates, then deletes. */
+  legacyHostSecretName: string;
 }
 
 export const GIT_PROVIDER_INTEGRATIONS: readonly GitProviderIntegration[] = [
   {
     provider: "github",
     tokenSecretName: "GITHUB_TOKEN",
-    hostRecordName: "GITHUB_HOST",
+    legacyHostSecretName: "GITHUB_HOST",
   },
   {
     provider: "gitlab",
     tokenSecretName: "GITLAB_TOKEN",
-    hostRecordName: "GITLAB_HOST",
+    legacyHostSecretName: "GITLAB_HOST",
   },
 ];
 

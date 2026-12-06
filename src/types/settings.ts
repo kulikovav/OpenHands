@@ -132,6 +132,13 @@ export type Settings = {
   max_iterations: number | null;
   remote_runtime_resource_factor: number | null;
   provider_tokens_set: Partial<Record<Provider, string | null>>;
+  /**
+   * The canonical instance URL of each self-managed git provider, from the
+   * local agent-server's `misc_settings.git_providers`. Not a secret: the
+   * agent server names it in conversation context. Absent means the hosted
+   * service.
+   */
+  git_provider_instances?: Partial<Record<Provider, string | null>>;
   enable_default_condenser: boolean;
   condenser_max_size: number | null;
   enable_sound_notifications: boolean;
